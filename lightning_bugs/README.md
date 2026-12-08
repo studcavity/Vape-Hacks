@@ -90,6 +90,22 @@ python3 host/lb_sync.py sync --every 3600 --effect chaser --assign row.txt      
 python3 host/lb_sync.py resync                                                             # later visits keep the slot
 ```
 
+`--list-assign` prints the slot order and checks each entry looks like a UID, without a probe or a unit; it exits 1 if an entry is malformed, so it also works in a script:
+
+```console
+$ python3 host/lb_sync.py sync --assign row.txt --list-assign
+Slot order (3 units):
+    0  45-494a4b4c
+    1  45-494a4b4d
+    2  45-494a4b4e
+
+$ python3 host/lb_sync.py sync --assign row.txt --list-assign     # after a typo in the second line
+Slot order (3 units):
+    0  45-494a4b4c
+    1  45-494a4b4   <- not a UID (32 hex digits, or xx-xxxxxxxx as `status` prints)
+    2  45-494a4b4e
+```
+
 First sync of a unit (about 10 minutes), then every time you plug it in:
 
 ```sh
