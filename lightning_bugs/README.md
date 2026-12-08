@@ -76,6 +76,20 @@ The firmware (`lightning_bugs.ino`) plays one show, by default the stock firmwar
 
 For a row of units, give each a slot at sync time (`--effect chaser --slot N --nslots M`) and the chaser flashes them one after another, 50 ms each; see [effects and slots](../docs/lightning-bugs/effects-and-slots.md).
 
+Or list the chip UIDs once, in the order you want them to flash, and let each unit find its own slot:
+
+```sh
+cat > row.txt <<'EOF'
+# front to back; UIDs as `status` prints them (full, or short like 45-494a4b4c)
+45-494a4b4c
+45-494a4b4d
+45-494a4b4e
+EOF
+python3 host/lb_sync.py sync --every 3600 --effect chaser --assign row.txt --list-assign   # check the order, no probe needed
+python3 host/lb_sync.py sync --every 3600 --effect chaser --assign row.txt                 # per unit: slot = its line, nslots = 3
+python3 host/lb_sync.py resync                                                             # later visits keep the slot
+```
+
 First sync of a unit (about 10 minutes), then every time you plug it in:
 
 ```sh
