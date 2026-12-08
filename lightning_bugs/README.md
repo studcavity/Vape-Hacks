@@ -55,7 +55,7 @@ lightning_bugs/
     ├── lb_version.h        firmware version, build ID stamped by lb_flash.py
     ├── lb_power_policy.h   low-battery rules (pure C, tested natively)
     ├── lb_sync.h           sync block, master clock, beat grid, boot guard, chip UID, die temperature
-    ├── lightning_bugs.ino  timed light show (comet chase), dark between shows
+    ├── lightning_bugs.ino  timed light show (effect table: comet, chaser), dark between shows
     └── matrix_map.h        LED map (copied from the main firmware)
 ```
 
@@ -72,7 +72,9 @@ Beat `n` falls at Unix time `epoch + n × period`. Every device synced against a
 
 ## Hourly visits: `resync`, the visit log and `report`
 
-The firmware (`lightning_bugs.ino`) plays one show, the stock firmware's halo "comet chase" (about 6 s), at the start of every beat of the grid and keeps the LED panels dark, with the LED driver's power cut, in between. Use the grid as the show cadence: `--every 3600` is a show on every UTC hour (the period is stored in 32 bits of µs, so it can be at most 71 minutes). A unit that is not synced flashes its centre cluster for 0.1 s every 2 s.
+The firmware (`lightning_bugs.ino`) plays one show, by default the stock firmware's halo "comet chase" (about 6 s), at the start of every beat of the grid and keeps the LED panels dark, with the LED driver's power cut, in between. Use the grid as the show cadence: `--every 3600` is a show on every UTC hour (the period is stored in 32 bits of µs, so it can be at most 71 minutes). A unit that is not synced flashes its centre cluster for 0.1 s every 2 s.
+
+For a row of units, give each a slot at sync time (`--effect chaser --slot N --nslots M`) and the chaser flashes them one after another, 50 ms each; see [effects and slots](../docs/lightning-bugs/effects-and-slots.md).
 
 First sync of a unit (about 10 minutes), then every time you plug it in:
 

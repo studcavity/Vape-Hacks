@@ -1,3 +1,7 @@
+## 2026-12-08
+
+- `lightning-bugs/effects-and-slots.md`: per-unit slot and effect table (chaser); `show_cfg` word amends wire format 4.0.
+
 ## 2026-11-19
 
 - Converted the lasting parts of `toolchain.md`, `swd-recovery.md` and `py32c642-prior-art.md` into `tooling/` and `references/`; linked the migrated code-review bundle from `lightning-bugs/`. The 2026-11-17 checkpoint was only mined for the canary's option bytes.
