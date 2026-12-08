@@ -315,6 +315,45 @@ class ResyncTests(unittest.TestCase):
         self.assertEqual((blk.period_us, blk.epoch_us), (1_800_000_000, 5_000_000))
 
 
+class ShowConfigTests(unittest.TestCase):
+    def make(self):
+        clock = FakeClock()
+        tgt = FakeTarget(clock, 0, random.Random(5))
+        return clock, tgt, lb.Device(tgt, clock)
+
+    def show(self, dev):
+        return dev.read_block().variant("show").impl(dev.read_block())
+
+    def test_sync_writes_effect_slot_and_row_size(self):
+        clock, tgt, dev = self.make()
+        lb.cmd_sync(dev, sync_args(duration=60, effect="chaser", slot=2, nslots=5), log=lambda *a: None)
+        self.assertEqual(self.show(dev), {"effect": 1, "name": "chaser", "slot": 2, "nslots": 5})
+
+    def test_no_flags_writes_nothing_and_resync_keeps_the_identity(self):
+        clock, tgt, dev = self.make()
+        lb.cmd_sync(dev, sync_args(duration=60, effect="chaser", slot=2, nslots=5), log=lambda *a: None)
+        clock.sleep(700)
+        lb.cmd_resync(dev, resync_args(), log=lambda *a: None)
+        self.assertEqual(self.show(dev)["slot"], 2)
+        clock.sleep(700)
+        lb.cmd_resync(dev, resync_args(slot=3), log=lambda *a: None)          # change only the slot
+        self.assertEqual(self.show(dev), {"effect": 1, "name": "chaser", "slot": 3, "nslots": 5})
+
+    def test_slot_must_be_inside_the_row_and_effect_known(self):
+        clock, tgt, dev = self.make()
+        for kw in (dict(effect="chaser", slot=5, nslots=5), dict(effect="strobe")):
+            with self.assertRaises(lb.SyncError):
+                lb.cmd_sync(dev, sync_args(duration=60, **kw), log=lambda *a: None)
+
+    def test_effect_names_match_the_firmware_table(self):
+        src = (Path(lb.__file__).parent.parent / "firmware" / "lightning_bugs" / "lightning_bugs.ino").read_text()
+        table = src[src.index("EFFECTS[] = {"):]
+        entries = [ln for ln in table.split("};")[0].splitlines() if "// " in ln and ln.strip().startswith("{")]
+        self.assertEqual(len(entries), len(lb_catalog.EFFECT_NAMES))
+        for name, i in lb_catalog.EFFECT_NAMES.items():
+            self.assertTrue(entries[i].rstrip().endswith(f"// {i}"), name)
+
+
 class VersionTests(unittest.TestCase):
     def target(self, **kw):
         clock = FakeClock()

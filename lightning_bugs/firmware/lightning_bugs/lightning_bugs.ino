@@ -34,6 +34,7 @@
 #include <string.h>
 #include "matrix_map.h"
 #include "lb_sync.h"
+#include "lb_show.h"
 
 // ─── Show timing ─────────────────────────────────────────────────────────────
 #define COMET_STEP_MS  50                                  // one halo LED per step, as in the stock chase
@@ -195,13 +196,6 @@ static void guardSpinner(uint32_t elapsedMs) {
 // by `slot`. To add an effect: write frames()/render(), add it to EFFECTS and to
 // EFFECT_NAMES in host/lb_sync.py. The host writes effect/slot/nslots with the sync
 // (lbBlock.show_cfg); 0 means the comet, as before slots existed.
-struct ShowCtx { uint32_t k; uint8_t slot, nslots; };
-struct Effect {
-    uint16_t step_ms;
-    uint32_t (*frames)(const ShowCtx &);                   // show length in steps
-    void     (*render)(const ShowCtx &);                   // fill `frame` for step c.k
-};
-
 // Comet chase: head on ring LED (k mod 13), tails on the two LEDs behind it, centre
 // cluster following the breathe table over one lap. Ignores slot.
 static uint32_t cometFrames(const ShowCtx &) { return COMET_FRAMES; }
