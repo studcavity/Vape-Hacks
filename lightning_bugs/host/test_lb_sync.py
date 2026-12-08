@@ -368,6 +368,20 @@ class ShowConfigTests(unittest.TestCase):
             with self.assertRaises(lb.SyncError):
                 lb.cmd_sync(dev, sync_args(duration=60, **kw), log=lambda *a: None)
 
+    def test_list_assign_prints_the_order_and_flags_bad_entries(self):
+        out = []
+        ns = argparse.Namespace(assign="AA-00000000,bb-11111111")
+        self.assertEqual(lb.cmd_list_assign(ns, log=out.append), 0)
+        self.assertEqual(out[1:], ["    0  aa-00000000", "    1  bb-11111111"])
+        out.clear()
+        self.assertEqual(lb.cmd_list_assign(argparse.Namespace(assign="aa-00000000,typo"), log=out.append), 1)
+        self.assertIn("not a UID", out[2])
+        with self.assertRaises(lb.SyncError):
+            lb.cmd_list_assign(argparse.Namespace(assign=None))
+
+    def test_list_assign_runs_without_a_probe(self):
+        self.assertEqual(lb.main(["sync", "--assign", "aa-00000000", "--list-assign"]), 0)
+
     def test_effect_names_match_the_firmware_table(self):
         src = (Path(lb.__file__).parent.parent / "firmware" / "lightning_bugs" / "lightning_bugs.ino").read_text()
         table = src[src.index("EFFECTS[] = {"):]

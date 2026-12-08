@@ -22,6 +22,7 @@ python3 host/lb_sync.py resync                                                  
 ```
 
 - `--assign` takes a file (one UID per line in slot order, `#` comments) or a comma-separated list, full 32-hex or short UIDs as `status` prints them. It sets `--slot` and `--nslots` from the unit's position and length of the list; combining it with either is refused, as is a unit that is not listed.
+- `--list-assign` (with `--assign`, on `sync` or `resync`) prints the slot order and checks each entry looks like a UID, then exits without needing a probe: `lb_sync.py sync --assign row.txt --list-assign`.
 - Omitted flags keep what the unit has, so the hourly `resync` preserves identity. The RAM block is wiped by a reset, like the grid, so a full `sync` is needed after one (give the flags again).
 - **Rendering.** An `Effect` is `{step_ms, frames(ctx), render(ctx)}` and `ctx = {k, slot, nslots}`. A frame is a pure function of the step `k` since the show started (master time), so late or resynced units draw the right frame. Differences between units are arithmetic on `slot`, e.g. `k - slot * offset`.
 - **Chaser.** The whole halo flashes for 2 steps of 25 ms (full, then a dim fade) in slot order, so a show lasts `nslots * 50 ms`. Its accuracy is the sync accuracy (milliseconds, see [sync design](sync-design.md)).

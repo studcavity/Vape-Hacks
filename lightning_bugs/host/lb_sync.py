@@ -36,6 +36,7 @@ import argparse
 import json
 import math
 import os
+import re
 import statistics
 import sys
 import time
@@ -420,6 +421,23 @@ def parse_assign(spec: str) -> list[str]:
     if len(set(uids)) != len(uids):
         raise SyncError("--assign lists the same UID twice")
     return uids
+
+
+UID_FORMS = re.compile(r"^([0-9a-f]{32}|[0-9a-f]{2}-[0-9a-f]{8})$")
+
+
+def cmd_list_assign(args, log=print) -> int:
+    """Print the slot order --assign describes, without touching hardware; 1 if an entry is not a UID."""
+    if not args.assign:
+        raise SyncError("--list-assign needs --assign FILE|UID,UID,...")
+    uids = parse_assign(args.assign)
+    log(f"Slot order ({len(uids)} unit{'s' if len(uids) != 1 else ''}):")
+    bad = 0
+    for slot, u in enumerate(uids):
+        ok = bool(UID_FORMS.match(u))
+        bad += not ok
+        log(f"  {slot:>3}  {u}" + ("" if ok else "   <- not a UID (32 hex digits, or xx-xxxxxxxx as `status` prints)"))
+    return 1 if bad else 0
 
 
 def assigned_slot(spec: str, blk: Block) -> tuple[int, int]:
@@ -979,6 +997,8 @@ def add_show_args(p) -> None:
     p.add_argument("--assign", metavar="FILE|UID,UID,...",
                    help="slot order by chip UID (full or short form, as printed by `status`): a file with one "
                         "UID per line, or a comma-separated list. Sets --slot and --nslots from this unit's position")
+    p.add_argument("--list-assign", action="store_true",
+                   help="with --assign: print the slot order and check the UIDs, then exit (no probe needed)")
 
 
 def main(argv=None):
@@ -1042,6 +1062,8 @@ def main(argv=None):
 
     args = ap.parse_args(argv)
     try:
+        if getattr(args, "list_assign", False):
+            return cmd_list_assign(args)
         if args.cmd == "list":
             cmd_list(args)
         elif args.cmd == "report":
