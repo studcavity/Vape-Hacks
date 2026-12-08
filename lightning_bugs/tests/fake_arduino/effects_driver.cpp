@@ -1,0 +1,25 @@
+// Renders effects from the real lightning_bugs.ino frame by frame. Usage: effects_driver EFFECT NSLOTS
+// Prints "step_ms=N frames=N" then, per step k and slot s, "k s level" where level is the brightest LED.
+#include <stdio.h>
+#include <stdlib.h>
+#include "../../firmware/lightning_bugs/lightning_bugs.ino"
+
+int main(int argc, char **argv) {
+    unsigned effect = atoi(argv[1]), nslots = atoi(argv[2]);
+    ShowCtx c;
+    lbS.show_cfg = effect | (0u << 8) | (nslots << 16);
+    const Effect &e = currentEffect(c);
+    printf("step_ms=%u frames=%u\n", e.step_ms, (unsigned)e.frames(c));
+    for (unsigned s = 0; s < (nslots ? nslots : 1); s++) {
+        lbS.show_cfg = effect | (s << 8) | (nslots << 16);
+        const Effect &es = currentEffect(c);
+        for (unsigned k = 0; k < es.frames(c); k++) {
+            c.k = k;
+            es.render(c);
+            unsigned lit = 0, mx = 0;
+            for (int i = 0; i < 144; i++) { if (frame[i]) lit++; if (frame[i] > mx) mx = frame[i]; }
+            printf("%u %u %u %u\n", k, s, lit, mx);
+        }
+    }
+    return 0;
+}
