@@ -345,6 +345,29 @@ class ShowConfigTests(unittest.TestCase):
             with self.assertRaises(lb.SyncError):
                 lb.cmd_sync(dev, sync_args(duration=60, **kw), log=lambda *a: None)
 
+    def test_assign_sets_slot_and_row_size_from_the_units_uid(self):
+        clock, tgt, dev = self.make()
+        mine = dev.read_block().short_uid
+        lb.cmd_sync(dev, sync_args(duration=60, effect="chaser", assign=f"aa-00000000, {mine.upper()}, bb-11111111"),
+                    log=lambda *a: None)
+        self.assertEqual(self.show(dev), {"effect": 1, "name": "chaser", "slot": 1, "nslots": 3})
+
+    def test_assign_reads_a_file_with_comments_and_accepts_the_full_uid(self):
+        clock, tgt, dev = self.make()
+        f = Path(tempfile.mkdtemp()) / "row.txt"
+        f.write_text(f"# front to back\n{dev.read_block().uid}  # this one\naa-00000000\n")
+        lb.cmd_sync(dev, sync_args(duration=60, effect="chaser", assign=str(f)), log=lambda *a: None)
+        self.assertEqual(self.show(dev)["slot"], 0)
+        self.assertEqual(self.show(dev)["nslots"], 2)
+
+    def test_assign_refuses_unknown_unit_duplicates_and_a_manual_slot(self):
+        clock, tgt, dev = self.make()
+        mine = dev.read_block().short_uid
+        for kw in (dict(assign="aa-00000000,bb-11111111"), dict(assign=f"{mine},{mine}"),
+                   dict(assign=mine, slot=0)):
+            with self.assertRaises(lb.SyncError):
+                lb.cmd_sync(dev, sync_args(duration=60, **kw), log=lambda *a: None)
+
     def test_effect_names_match_the_firmware_table(self):
         src = (Path(lb.__file__).parent.parent / "firmware" / "lightning_bugs" / "lightning_bugs.ino").read_text()
         table = src[src.index("EFFECTS[] = {"):]

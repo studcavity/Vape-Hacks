@@ -408,10 +408,38 @@ def grid_from_args(args):
     return round(args.epoch * 1e6), period_us
 
 
+def parse_assign(spec: str) -> list[str]:
+    """UIDs in slot order from --assign: a file (one UID per line, `#` comments) or a comma-separated list.
+    A UID is the full 32 hex digits `info`/`status` print, or the short form (e.g. 45-494a4b4c)."""
+    path = Path(spec)
+    text = path.read_text() if path.is_file() else spec.replace(",", "\n")
+    uids = [ln.split("#")[0].strip().lower() for ln in text.splitlines()]
+    uids = [u for u in uids if u]
+    if not uids:
+        raise SyncError("--assign lists no UIDs")
+    if len(set(uids)) != len(uids):
+        raise SyncError("--assign lists the same UID twice")
+    return uids
+
+
+def assigned_slot(spec: str, blk: Block) -> tuple[int, int]:
+    """(slot, nslots) for this unit: its position in the --assign list, and the list's length."""
+    uids = parse_assign(spec)
+    mine = {blk.uid.lower(), blk.short_uid.lower()} - {"", "?"}
+    hits = [i for i, u in enumerate(uids) if u in mine]
+    if not hits:
+        raise SyncError(f"this unit ({blk.short_uid}, UID {blk.uid or 'not reported'}) is not in the --assign list")
+    return hits[0], len(uids)
+
+
 def show_cfg_from_args(args, prev: Block) -> int | None:
     """The show_cfg word to write: the unit's current effect/slot/nslots with any --effect/--slot/--nslots
     applied on top. None (write nothing, the unit keeps what it has) when none of them was given."""
     effect, slot, nslots = (getattr(args, k, None) for k in ("effect", "slot", "nslots"))
+    if getattr(args, "assign", None):
+        if slot is not None or nslots is not None:
+            raise SyncError("--assign sets --slot and --nslots; do not give them as well")
+        slot, nslots = assigned_slot(args.assign, prev)
     if effect is None and slot is None and nslots is None:
         return None
     cur = prev.variant("show").impl(prev) if prev.variant("show") else {"effect": 0, "slot": 0, "nslots": 0}
@@ -573,7 +601,7 @@ def cmd_resync(dev: Device, args, log=print) -> dict:
             duration=args.full_duration, interval=5.0, burst=args.burst, refine=False,
             min_refine=600, horizon=1.0,
             effect=getattr(args, "effect", None), slot=getattr(args, "slot", None),
-            nslots=getattr(args, "nslots", None),
+            nslots=getattr(args, "nslots", None), assign=getattr(args, "assign", None),
             every=args.every, bpm=args.bpm if args.bpm is not None else 120.0,
             period_ms=(args.period_ms if explicit else (prev.period_us / 1000 or None)),
             epoch=(args.epoch if args.epoch is not None else prev.epoch_us / 1e6))
@@ -948,6 +976,9 @@ def add_show_args(p) -> None:
     p.add_argument("--effect", choices=list(EFFECT_NAMES), help="effect to play (default: keep the unit's)")
     p.add_argument("--slot", type=int, help="this unit's place in the row, counting from 0 (default: keep)")
     p.add_argument("--nslots", type=int, help="how many units are in the row (default: keep)")
+    p.add_argument("--assign", metavar="FILE|UID,UID,...",
+                   help="slot order by chip UID (full or short form, as printed by `status`): a file with one "
+                        "UID per line, or a comma-separated list. Sets --slot and --nslots from this unit's position")
 
 
 def main(argv=None):
