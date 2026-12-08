@@ -315,6 +315,82 @@ class ResyncTests(unittest.TestCase):
         self.assertEqual((blk.period_us, blk.epoch_us), (1_800_000_000, 5_000_000))
 
 
+class ShowConfigTests(unittest.TestCase):
+    def make(self):
+        clock = FakeClock()
+        tgt = FakeTarget(clock, 0, random.Random(5))
+        return clock, tgt, lb.Device(tgt, clock)
+
+    def show(self, dev):
+        return dev.read_block().variant("show").impl(dev.read_block())
+
+    def test_sync_writes_effect_slot_and_row_size(self):
+        clock, tgt, dev = self.make()
+        lb.cmd_sync(dev, sync_args(duration=60, effect="chaser", slot=2, nslots=5), log=lambda *a: None)
+        self.assertEqual(self.show(dev), {"effect": 1, "name": "chaser", "slot": 2, "nslots": 5})
+
+    def test_no_flags_writes_nothing_and_resync_keeps_the_identity(self):
+        clock, tgt, dev = self.make()
+        lb.cmd_sync(dev, sync_args(duration=60, effect="chaser", slot=2, nslots=5), log=lambda *a: None)
+        clock.sleep(700)
+        lb.cmd_resync(dev, resync_args(), log=lambda *a: None)
+        self.assertEqual(self.show(dev)["slot"], 2)
+        clock.sleep(700)
+        lb.cmd_resync(dev, resync_args(slot=3), log=lambda *a: None)          # change only the slot
+        self.assertEqual(self.show(dev), {"effect": 1, "name": "chaser", "slot": 3, "nslots": 5})
+
+    def test_slot_must_be_inside_the_row_and_effect_known(self):
+        clock, tgt, dev = self.make()
+        for kw in (dict(effect="chaser", slot=5, nslots=5), dict(effect="strobe")):
+            with self.assertRaises(lb.SyncError):
+                lb.cmd_sync(dev, sync_args(duration=60, **kw), log=lambda *a: None)
+
+    def test_assign_sets_slot_and_row_size_from_the_units_uid(self):
+        clock, tgt, dev = self.make()
+        mine = dev.read_block().short_uid
+        lb.cmd_sync(dev, sync_args(duration=60, effect="chaser", assign=f"aa-00000000, {mine.upper()}, bb-11111111"),
+                    log=lambda *a: None)
+        self.assertEqual(self.show(dev), {"effect": 1, "name": "chaser", "slot": 1, "nslots": 3})
+
+    def test_assign_reads_a_file_with_comments_and_accepts_the_full_uid(self):
+        clock, tgt, dev = self.make()
+        f = Path(tempfile.mkdtemp()) / "row.txt"
+        f.write_text(f"# front to back\n{dev.read_block().uid}  # this one\naa-00000000\n")
+        lb.cmd_sync(dev, sync_args(duration=60, effect="chaser", assign=str(f)), log=lambda *a: None)
+        self.assertEqual(self.show(dev)["slot"], 0)
+        self.assertEqual(self.show(dev)["nslots"], 2)
+
+    def test_assign_refuses_unknown_unit_duplicates_and_a_manual_slot(self):
+        clock, tgt, dev = self.make()
+        mine = dev.read_block().short_uid
+        for kw in (dict(assign="aa-00000000,bb-11111111"), dict(assign=f"{mine},{mine}"),
+                   dict(assign=mine, slot=0)):
+            with self.assertRaises(lb.SyncError):
+                lb.cmd_sync(dev, sync_args(duration=60, **kw), log=lambda *a: None)
+
+    def test_list_assign_prints_the_order_and_flags_bad_entries(self):
+        out = []
+        ns = argparse.Namespace(assign="AA-00000000,bb-11111111")
+        self.assertEqual(lb.cmd_list_assign(ns, log=out.append), 0)
+        self.assertEqual(out[1:], ["    0  aa-00000000", "    1  bb-11111111"])
+        out.clear()
+        self.assertEqual(lb.cmd_list_assign(argparse.Namespace(assign="aa-00000000,typo"), log=out.append), 1)
+        self.assertIn("not a UID", out[2])
+        with self.assertRaises(lb.SyncError):
+            lb.cmd_list_assign(argparse.Namespace(assign=None))
+
+    def test_list_assign_runs_without_a_probe(self):
+        self.assertEqual(lb.main(["sync", "--assign", "aa-00000000", "--list-assign"]), 0)
+
+    def test_effect_names_match_the_firmware_table(self):
+        src = (Path(lb.__file__).parent.parent / "firmware" / "lightning_bugs" / "lightning_bugs.ino").read_text()
+        table = src[src.index("EFFECTS[] = {"):]
+        entries = [ln for ln in table.split("};")[0].splitlines() if "// " in ln and ln.strip().startswith("{")]
+        self.assertEqual(len(entries), len(lb_catalog.EFFECT_NAMES))
+        for name, i in lb_catalog.EFFECT_NAMES.items():
+            self.assertTrue(entries[i].rstrip().endswith(f"// {i}"), name)
+
+
 class VersionTests(unittest.TestCase):
     def target(self, **kw):
         clock = FakeClock()

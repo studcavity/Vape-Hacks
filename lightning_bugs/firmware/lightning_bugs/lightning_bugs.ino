@@ -4,7 +4,7 @@
  *
  * Every device synced with host/lb_sync.py runs the same show at the same
  * moments: one show starts on every beat of the shared grid (epoch + n * period,
- * Unix time), runs for SHOW_MS, then the LEDs go dark and the LED driver's power
+ * Unix time), runs for the effect's length, then the LEDs go dark and the LED driver's power
  * is cut until the next one. Set the cadence with e.g.  lb_sync.py sync --every 3600
  * for a show on every UTC hour.
  *
@@ -34,11 +34,14 @@
 #include <string.h>
 #include "matrix_map.h"
 #include "lb_sync.h"
+#include "lb_show.h"
 
 // ─── Show timing ─────────────────────────────────────────────────────────────
-#define SHOW_STEP_MS   50                                  // one halo LED per step, as in the stock chase
-#define SHOW_LAPS      9
-#define SHOW_FRAMES    (HALO_RING_COUNT * SHOW_LAPS)       // 117 frames, 5.85 s
+#define COMET_STEP_MS  50                                  // one halo LED per step, as in the stock chase
+#define COMET_LAPS     9
+#define COMET_FRAMES   (HALO_RING_COUNT * COMET_LAPS)      // 117 frames, 5.85 s
+#define CHASER_STEP_MS 25
+#define CHASER_DWELL   2                                   // steps each unit stays lit: 50 ms
 #define LED_WAKE_LEAD_MS 100                               // power the LED driver this long before a show
 
 // ─── PLS916H bit-bang SPI (PA9 = SCK, PA12 = MOSI) ───────────────────────────
@@ -186,17 +189,48 @@ static void guardSpinner(uint32_t elapsedMs) {
     sendFrame();
 }
 
-// ─── The show: comet chase around the halo ───────────────────────────────────
-// Frame k = floor(t / SHOW_STEP_MS): comet head on LED (k mod 13), tails on the
-// two LEDs behind it, centre cluster following the breathe table over one lap.
-static void renderCometFrame(uint32_t k) {
-    uint32_t i = k % HALO_RING_COUNT;
+// ─── Effects ─────────────────────────────────────────────────────────────────
+// A show is one Effect played with one ShowCtx. Every frame is a pure function of
+// (step k since the show started, this unit's slot, how many units there are), so
+// a late or resynced unit draws the frame it should be on, and units differ only
+// by `slot`. To add an effect: write frames()/render(), add it to EFFECTS and to
+// EFFECT_NAMES in host/lb_sync.py. The host writes effect/slot/nslots with the sync
+// (lbBlock.show_cfg); 0 means the comet, as before slots existed.
+// Comet chase: head on ring LED (k mod 13), tails on the two LEDs behind it, centre
+// cluster following the breathe table over one lap. Ignores slot.
+static uint32_t cometFrames(const ShowCtx &) { return COMET_FRAMES; }
+static void cometRender(const ShowCtx &c) {
+    uint32_t i = c.k % HALO_RING_COUNT;
     clearFrame();
     uint8_t cb = BREATHE_TABLE[(uint8_t)(i * 256 / HALO_RING_COUNT)];
-    for (int c = 0; c < HALO_CENTER_COUNT; c++) frame[HALO_MAP[HALO_RING_COUNT + c]] = cb;
+    for (int j = 0; j < HALO_CENTER_COUNT; j++) frame[HALO_MAP[HALO_RING_COUNT + j]] = cb;
     frame[HALO_MAP[i]]                                           = 0xFF;
     frame[HALO_MAP[(i + HALO_RING_COUNT - 1) % HALO_RING_COUNT]] = 0x50;
     frame[HALO_MAP[(i + HALO_RING_COUNT - 2) % HALO_RING_COUNT]] = 0x18;
+}
+
+// Chaser: the whole halo flashes briefly, one unit after another in slot order.
+static uint32_t chaserFrames(const ShowCtx &c) { return (uint32_t)(c.nslots ? c.nslots : 1) * CHASER_DWELL; }
+static void chaserRender(const ShowCtx &c) {
+    static const uint8_t LEVEL[CHASER_DWELL] = { 0xFF, 0x30 };       // flash, then a short fade
+    uint32_t mine = (uint32_t)c.slot * CHASER_DWELL;
+    uint8_t v = (c.k >= mine && c.k < mine + CHASER_DWELL) ? LEVEL[c.k - mine] : 0;
+    clearFrame();
+    if (v) for (int j = 0; j < HALO_RING_COUNT + HALO_CENTER_COUNT; j++) frame[HALO_MAP[j]] = v;
+}
+
+#define EFFECT_COMET 0
+static const Effect EFFECTS[] = {
+    { COMET_STEP_MS,  cometFrames,  cometRender  },        // 0
+    { CHASER_STEP_MS, chaserFrames, chaserRender },        // 1
+};
+
+// The effect and context the host configured (adopted with the last sync).
+static const Effect &currentEffect(ShowCtx &c) {
+    uint32_t cfg = lbS.show_cfg;
+    c.k = 0; c.slot = (uint8_t)(cfg >> 8); c.nslots = (uint8_t)(cfg >> 16);
+    uint8_t id = (uint8_t)cfg;
+    return EFFECTS[id < sizeof(EFFECTS) / sizeof(EFFECTS[0]) ? id : EFFECT_COMET];
 }
 
 // Play the show that started at master time startUs. Returns false, without
@@ -206,15 +240,19 @@ static bool sameSync() { return lbS.seq == seqAtStart && powerOk(); }
 
 static bool playShow(int64_t startUs) {
     seqAtStart = lbS.seq;
-    int64_t stepUs = (int64_t)SHOW_STEP_MS * 1000;
+    ShowCtx c;
+    const Effect &e = currentEffect(c);
+    uint32_t frames = e.frames(c);
+    int64_t stepUs = (int64_t)e.step_ms * 1000;
     int64_t elapsed = lbMasterUs() - startUs;
     uint32_t k = elapsed > 0 ? (uint32_t)(elapsed / stepUs) : 0;      // join mid-show in step
-    for (; k < SHOW_FRAMES; k++) {
+    for (; k < frames; k++) {
         if (!lbWaitUntil(startUs + (int64_t)k * stepUs, sameSync)) return false;
         // If we are already past the next frame (slow SPI, or a time jump), skip to it.
         int64_t late = lbMasterUs() - (startUs + (int64_t)k * stepUs);
-        if (late > stepUs) { k += (uint32_t)(late / stepUs); if (k >= SHOW_FRAMES) break; }
-        renderCometFrame(k);
+        if (late > stepUs) { k += (uint32_t)(late / stepUs); if (k >= frames) break; }
+        c.k = k;
+        e.render(c);
         sendFrame();
     }
     return true;
@@ -262,7 +300,9 @@ void loop() {
     int64_t now    = lbMasterUs();
     int64_t n      = lbBeatIndex(now);                   // most recent show start
     int64_t start  = lbBeatTime(n);
-    int64_t showUs = (int64_t)SHOW_FRAMES * SHOW_STEP_MS * 1000;
+    ShowCtx c;
+    const Effect &e = currentEffect(c);
+    int64_t showUs = (int64_t)e.frames(c) * e.step_ms * 1000;
 
     if (now - start >= showUs) {                         // between shows: wait for the next one
         if (ledsLeftLit) ledsDark();                     // a resync cut the last show short: do not wait lit for up to a period

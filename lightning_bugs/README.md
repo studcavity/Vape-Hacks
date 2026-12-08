@@ -55,7 +55,7 @@ lightning_bugs/
     ├── lb_version.h        firmware version, build ID stamped by lb_flash.py
     ├── lb_power_policy.h   low-battery rules (pure C, tested natively)
     ├── lb_sync.h           sync block, master clock, beat grid, boot guard, chip UID, die temperature
-    ├── lightning_bugs.ino  timed light show (comet chase), dark between shows
+    ├── lightning_bugs.ino  timed light show (effect table: comet, chaser), dark between shows
     └── matrix_map.h        LED map (copied from the main firmware)
 ```
 
@@ -72,7 +72,39 @@ Beat `n` falls at Unix time `epoch + n × period`. Every device synced against a
 
 ## Hourly visits: `resync`, the visit log and `report`
 
-The firmware (`lightning_bugs.ino`) plays one show, the stock firmware's halo "comet chase" (about 6 s), at the start of every beat of the grid and keeps the LED panels dark, with the LED driver's power cut, in between. Use the grid as the show cadence: `--every 3600` is a show on every UTC hour (the period is stored in 32 bits of µs, so it can be at most 71 minutes). A unit that is not synced flashes its centre cluster for 0.1 s every 2 s.
+The firmware (`lightning_bugs.ino`) plays one show, by default the stock firmware's halo "comet chase" (about 6 s), at the start of every beat of the grid and keeps the LED panels dark, with the LED driver's power cut, in between. Use the grid as the show cadence: `--every 3600` is a show on every UTC hour (the period is stored in 32 bits of µs, so it can be at most 71 minutes). A unit that is not synced flashes its centre cluster for 0.1 s every 2 s.
+
+For a row of units, give each a slot at sync time (`--effect chaser --slot N --nslots M`) and the chaser flashes them one after another, 50 ms each; see [effects and slots](../docs/lightning-bugs/effects-and-slots.md).
+
+Or list the chip UIDs once, in the order you want them to flash, and let each unit find its own slot:
+
+```sh
+cat > row.txt <<'EOF'
+# front to back; UIDs as `status` prints them (full, or short like 45-494a4b4c)
+45-494a4b4c
+45-494a4b4d
+45-494a4b4e
+EOF
+python3 host/lb_sync.py sync --every 3600 --effect chaser --assign row.txt --list-assign   # check the order, no probe needed
+python3 host/lb_sync.py sync --every 3600 --effect chaser --assign row.txt                 # per unit: slot = its line, nslots = 3
+python3 host/lb_sync.py resync                                                             # later visits keep the slot
+```
+
+`--list-assign` prints the slot order and checks each entry looks like a UID, without a probe or a unit; it exits 1 if an entry is malformed, so it also works in a script:
+
+```console
+$ python3 host/lb_sync.py sync --assign row.txt --list-assign
+Slot order (3 units):
+    0  45-494a4b4c
+    1  45-494a4b4d
+    2  45-494a4b4e
+
+$ python3 host/lb_sync.py sync --assign row.txt --list-assign     # after a typo in the second line
+Slot order (3 units):
+    0  45-494a4b4c
+    1  45-494a4b4   <- not a UID (32 hex digits, or xx-xxxxxxxx as `status` prints)
+    2  45-494a4b4e
+```
 
 First sync of a unit (about 10 minutes), then every time you plug it in:
 

@@ -107,6 +107,8 @@ struct LbSyncBlock {
     volatile uint32_t wake_count;      // [32] stop-mode wakes since boot
     // ── board model (the host maps this id to what the board can do; see host/lb_catalog.py) ──
     uint32_t model_id;                 // [33] LB_MODEL_ID
+    // ── what this unit plays (adopted with the sync; 0 = comet, no identity) ──
+    volatile uint32_t show_cfg;        // [34] effect | slot << 8 | nslots << 16 (one word: written atomically)
 };
 #define LB_BLOCK_WORDS (sizeof(LbSyncBlock) / 4)
 
@@ -117,7 +119,8 @@ __attribute__((used, aligned(4))) static LbSyncBlock lbBlock = {
     0, 0, 0, 0,
     LB_NO_TEMP, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0,
-    LB_MODEL_ID
+    LB_MODEL_ID,
+    0
 };
 
 // Firmware-side snapshot, refreshed from lbBlock whenever seq changes.
@@ -129,6 +132,7 @@ struct LbState {
     int32_t  corr_ppb;
     int64_t  epoch_us;
     uint32_t period_us;
+    uint32_t show_cfg;
 };
 static LbState lbS = { false, 0, 0, 0, 0, 0, LB_DEFAULT_PERIOD_US };
 
@@ -223,6 +227,7 @@ static void lbPoll() {
     n.corr_ppb    = lbBlock.corr_ppb;
     n.epoch_us    = lbJoin64(lbBlock.epoch_us_lo, lbBlock.epoch_us_hi);
     n.period_us   = lbBlock.period_us;
+    n.show_cfg    = lbBlock.show_cfg;
     if (lbBlock.seq != s1) return;                    // torn read; retry next poll
     if (n.period_us == 0) return;                     // refuse a nonsense grid
     n.synced = true;

@@ -49,7 +49,7 @@ FORMATS = Formats([
         "temp_cdeg", "temp_min_cdeg", "temp_max_cdeg", "temp_sum_cdeg", "temp_n",
         "temp_raw", "vref_raw", "stats_tick",
         "batt_mv", "power_state", "wake_count",
-        "model_id",
+        "model_id", "show_cfg",
     )),
     # Next minor goes here, e.g.:  FormatSpec(4, 1, adds=("model_id",), note="board model word"),
 ])
@@ -74,6 +74,21 @@ def decode_power_v1(blk) -> dict:
             "usb": bool(blk.power_state & 2), "wakes": blk.wake_count}
 
 
+EFFECT_NAMES = {"comet": 0, "chaser": 1}          # index into EFFECTS[] in lightning_bugs.ino
+
+
+def decode_show_v1(blk) -> dict:
+    """What the unit plays: effect id (and name), this unit's slot, and how many units share the show."""
+    w = blk.show_cfg
+    effect = w & 0xFF
+    name = next((n for n, i in EFFECT_NAMES.items() if i == effect), None)
+    return {"effect": effect, "name": name, "slot": (w >> 8) & 0xFF, "nslots": (w >> 16) & 0xFF}
+
+
+def encode_show(effect: int, slot: int, nslots: int) -> int:
+    return effect | (slot << 8) | (nslots << 16)
+
+
 def decode_identity_v1(blk) -> bytes:
     return b"".join(getattr(blk, f"uid{i}").to_bytes(4, "little") for i in range(4))
 
@@ -88,6 +103,8 @@ FEATURES = [
     Feature("hold", doc="keep the unit in its boot guard", variants=(Variant("v1", Fields("hold")),)),
     Feature("identity", doc="chip UID", variants=(
         Variant("v1", Fields("uid0", "uid1", "uid2", "uid3"), decode_identity_v1),)),
+    Feature("show", doc="which effect the unit plays and its slot in a row of units", variants=(
+        Variant("v1", Fields("show_cfg"), decode_show_v1),)),
     # A recomputed temperature would be added in FRONT as, say,
     #   Variant("v2", Fields(...) & Firmware(min=(0, 6, 0)), decode_temperature_v2),
     # and a board with a different sensor gets a marker Trait plus a variant requiring HasTrait(...).
@@ -108,9 +125,9 @@ FEATURES.append(Feature("writable", doc="the connection can write to the unit (S
 # degrade: the command runs and says what it could not record.
 COMMANDS = {
     "info":    CommandNeeds(),
-    "status":  CommandNeeds(required=("clock_sync",), optional=("identity", "temperature", "power")),
-    "sync":    CommandNeeds(required=("clock_sync", "writable"), optional=("identity", "temperature", "power")),
-    "resync":  CommandNeeds(required=("clock_sync", "writable"), optional=("identity", "temperature", "power")),
+    "status":  CommandNeeds(required=("clock_sync",), optional=("identity", "temperature", "power", "show")),
+    "sync":    CommandNeeds(required=("clock_sync", "writable"), optional=("identity", "temperature", "power", "show")),
+    "resync":  CommandNeeds(required=("clock_sync", "writable"), optional=("identity", "temperature", "power", "show")),
     "hold":    CommandNeeds(required=("hold", "writable")),
     "release": CommandNeeds(required=("hold", "writable")),
 }
@@ -131,7 +148,7 @@ TRANSPORTS = [
 # statics; tools/lb_stack.py checks the firmware's worst-case chain against it, and its tests check
 # this number against the linker's. A model with less RAM gets its own chip trait.
 PY32F030X8 = Trait("py32f030x8", ram_bytes=8 * 1024, max_stack_bytes=768)
-CORE = Trait("core", capabilities=("clock_sync", "hold", "identity"), transports=("swd",))
+CORE = Trait("core", capabilities=("clock_sync", "hold", "identity", "show"), transports=("swd",))
 DIE_TEMP = Trait("die-temp", capabilities=("temperature",))
 BATTERY_SENSE = Trait("battery-sense", capabilities=("power",))
 

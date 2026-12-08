@@ -36,6 +36,7 @@ import argparse
 import json
 import math
 import os
+import re
 import statistics
 import sys
 import time
@@ -43,7 +44,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 
-from lb_catalog import CATALOG, s32
+from lb_catalog import CATALOG, EFFECT_NAMES, encode_show, s32
 from lb_compat import (HEADER_WORDS, MAGIC0, MAGIC1, Header, Unit, Unsupported, describe_header,  # noqa: F401
                        parse_header)
 
@@ -268,7 +269,8 @@ class Device:
         return best
 
     def write_sync(self, anchor_tick: int, anchor_us: int, corr_ppb: int,
-                   epoch_us: int, period_us: int, ack_timeout_s: float = 3.0) -> int:
+                   epoch_us: int, period_us: int, ack_timeout_s: float = 3.0,
+                   show_cfg: int | None = None) -> int:
         seq = self.read_block().seq
         writing = (seq + 1) | 1                     # odd: firmware ignores the block
         final = (writing + 1) & 0xFFFFFFFF or 2     # even, never 0
@@ -280,6 +282,8 @@ class Device:
         self.write("epoch_us_lo", epoch_us & 0xFFFFFFFF)
         self.write("epoch_us_hi", (epoch_us >> 32) & 0xFFFFFFFF)
         self.write("period_us", period_us)
+        if show_cfg is not None:
+            self.write("show_cfg", show_cfg)
         self.write("seq", final)
         deadline = self.clock.mono_ns() + int(ack_timeout_s * 1e9)
         while self.clock.mono_ns() < deadline:
@@ -405,6 +409,70 @@ def grid_from_args(args):
     return round(args.epoch * 1e6), period_us
 
 
+def parse_assign(spec: str) -> list[str]:
+    """UIDs in slot order from --assign: a file (one UID per line, `#` comments) or a comma-separated list.
+    A UID is the full 32 hex digits `info`/`status` print, or the short form (e.g. 45-494a4b4c)."""
+    path = Path(spec)
+    text = path.read_text() if path.is_file() else spec.replace(",", "\n")
+    uids = [ln.split("#")[0].strip().lower() for ln in text.splitlines()]
+    uids = [u for u in uids if u]
+    if not uids:
+        raise SyncError("--assign lists no UIDs")
+    if len(set(uids)) != len(uids):
+        raise SyncError("--assign lists the same UID twice")
+    return uids
+
+
+UID_FORMS = re.compile(r"^([0-9a-f]{32}|[0-9a-f]{2}-[0-9a-f]{8})$")
+
+
+def cmd_list_assign(args, log=print) -> int:
+    """Print the slot order --assign describes, without touching hardware; 1 if an entry is not a UID."""
+    if not args.assign:
+        raise SyncError("--list-assign needs --assign FILE|UID,UID,...")
+    uids = parse_assign(args.assign)
+    log(f"Slot order ({len(uids)} unit{'s' if len(uids) != 1 else ''}):")
+    bad = 0
+    for slot, u in enumerate(uids):
+        ok = bool(UID_FORMS.match(u))
+        bad += not ok
+        log(f"  {slot:>3}  {u}" + ("" if ok else "   <- not a UID (32 hex digits, or xx-xxxxxxxx as `status` prints)"))
+    return 1 if bad else 0
+
+
+def assigned_slot(spec: str, blk: Block) -> tuple[int, int]:
+    """(slot, nslots) for this unit: its position in the --assign list, and the list's length."""
+    uids = parse_assign(spec)
+    mine = {blk.uid.lower(), blk.short_uid.lower()} - {"", "?"}
+    hits = [i for i, u in enumerate(uids) if u in mine]
+    if not hits:
+        raise SyncError(f"this unit ({blk.short_uid}, UID {blk.uid or 'not reported'}) is not in the --assign list")
+    return hits[0], len(uids)
+
+
+def show_cfg_from_args(args, prev: Block) -> int | None:
+    """The show_cfg word to write: the unit's current effect/slot/nslots with any --effect/--slot/--nslots
+    applied on top. None (write nothing, the unit keeps what it has) when none of them was given."""
+    effect, slot, nslots = (getattr(args, k, None) for k in ("effect", "slot", "nslots"))
+    if getattr(args, "assign", None):
+        if slot is not None or nslots is not None:
+            raise SyncError("--assign sets --slot and --nslots; do not give them as well")
+        slot, nslots = assigned_slot(args.assign, prev)
+    if effect is None and slot is None and nslots is None:
+        return None
+    cur = prev.variant("show").impl(prev) if prev.variant("show") else {"effect": 0, "slot": 0, "nslots": 0}
+    if effect is not None:
+        if effect not in EFFECT_NAMES:
+            raise SyncError(f"unknown effect {effect!r}; known: {', '.join(EFFECT_NAMES)}")
+        effect = EFFECT_NAMES[effect]
+    vals = [cur[k] if v is None else v for k, v in zip(("effect", "slot", "nslots"), (effect, slot, nslots))]
+    if not all(0 <= v <= 255 for v in vals):
+        raise SyncError("--slot and --nslots must be between 0 and 255")
+    if vals[2] and vals[1] >= vals[2]:
+        raise SyncError(f"slot {vals[1]} is outside a row of {vals[2]} (slots count from 0)")
+    return encode_show(*vals)
+
+
 def need(dev: Device, command: str, log) -> None:
     """Refuse the command if this unit/connection cannot do it; note any optional data it will lack."""
     for st in dev.require(command):
@@ -445,7 +513,8 @@ def cmd_sync(dev: Device, args, log=print) -> dict:
             f"(short window: {fit.ppm:+.1f} ppm fast; previous correction {prev.corr_ppb / 1000:+.2f} ppm)")
 
     anchor_tick, anchor_us, corr = compute_sync(fit, wall_off, long_slope)
-    seq = dev.write_sync(anchor_tick, anchor_us, corr, epoch_us, period_us)
+    show_cfg = show_cfg_from_args(args, prev)
+    seq = dev.write_sync(anchor_tick, anchor_us, corr, epoch_us, period_us, show_cfg=show_cfg)
 
     h = args.horizon
     # Long baseline: rate error ≈ (~2 ms anchor/offset uncertainty) / elapsed time.
@@ -457,6 +526,8 @@ def cmd_sync(dev: Device, args, log=print) -> dict:
     rec = visit_record("sync", prev, fit, corr, long_slope, args, elapsed_s, drift_ms)
     rec.update({"anchor_tick": anchor_tick, "anchor_us": anchor_us, "corr_ppb": corr,
                 "epoch_us": epoch_us, "period_us": period_us, "seq": seq})
+    if show_cfg is not None:
+        rec["show_cfg"] = show_cfg
     return rec
 
 
@@ -547,6 +618,8 @@ def cmd_resync(dev: Device, args, log=print) -> dict:
         full = argparse.Namespace(
             duration=args.full_duration, interval=5.0, burst=args.burst, refine=False,
             min_refine=600, horizon=1.0,
+            effect=getattr(args, "effect", None), slot=getattr(args, "slot", None),
+            nslots=getattr(args, "nslots", None), assign=getattr(args, "assign", None),
             every=args.every, bpm=args.bpm if args.bpm is not None else 120.0,
             period_ms=(args.period_ms if explicit else (prev.period_us / 1000 or None)),
             epoch=(args.epoch if args.epoch is not None else prev.epoch_us / 1e6))
@@ -585,7 +658,8 @@ def cmd_resync(dev: Device, args, log=print) -> dict:
         _, period_us = grid_from_args(args)
     else:
         period_us = prev.period_us
-    seq = dev.write_sync(anchor_tick, anchor_us, corr, epoch_us, period_us)
+    show_cfg = show_cfg_from_args(args, prev)
+    seq = dev.write_sync(anchor_tick, anchor_us, corr, epoch_us, period_us, show_cfg=show_cfg)
     log(f"Resynced (seq {seq}): rate correction {corr / 1000:+.2f} ppm; grid every {period_us / 1e6:g} s")
 
     rec = visit_record("resync", prev, fit, corr, long_slope if source == "long" else None, args,
@@ -594,6 +668,8 @@ def cmd_resync(dev: Device, args, log=print) -> dict:
                 "anchor_tick": anchor_tick, "anchor_us": anchor_us, "corr_ppb": corr})
     if source == "kept":
         rec["raw_rate_ppm"] = None
+    if show_cfg is not None:
+        rec["show_cfg"] = show_cfg
     return rec
 
 
@@ -631,6 +707,9 @@ def cmd_status(dev: Device, args, log=print) -> dict:
     log(f"Device {blk.short_uid}  (UID {blk.uid or 'not reported'}); {blk.version_text}")
     log(f"Temperature: {temp_text(blk.temperature())}")
     log(f"Power: {power_text(blk)}")
+    if blk.variant("show"):
+        sh = blk.variant("show").impl(blk)
+        log(f"Show: {sh['name'] or 'effect ' + str(sh['effect'])}, slot {sh['slot']} of {sh['nslots'] or 'unset'}")
     if not blk.synced:
         log("Not synced." + (f" (seq {blk.seq}, ack {blk.ack_seq})" if blk.seq else ""))
         return {"synced": False}
@@ -911,6 +990,17 @@ def cmd_list(args):
         print(f"{p.unique_id}  {p.description}")
 
 
+def add_show_args(p) -> None:
+    p.add_argument("--effect", choices=list(EFFECT_NAMES), help="effect to play (default: keep the unit's)")
+    p.add_argument("--slot", type=int, help="this unit's place in the row, counting from 0 (default: keep)")
+    p.add_argument("--nslots", type=int, help="how many units are in the row (default: keep)")
+    p.add_argument("--assign", metavar="FILE|UID,UID,...",
+                   help="slot order by chip UID (full or short form, as printed by `status`): a file with one "
+                        "UID per line, or a comma-separated list. Sets --slot and --nslots from this unit's position")
+    p.add_argument("--list-assign", action="store_true",
+                   help="with --assign: print the slot order and check the UIDs, then exit (no probe needed)")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--probe", "-u", help="debug probe unique ID (see `list`)")
@@ -934,6 +1024,7 @@ def main(argv=None):
     g.add_argument("--every", type=float, help="beat/show period in seconds instead of --bpm (e.g. 3600)")
     sp.add_argument("--epoch", type=float, default=0.0,
                     help="Unix time of beat 0 (default 0; keep identical on every device)")
+    add_show_args(sp)
     sp.add_argument("--refine", action="store_true",
                     help="use time since the previous sync as the rate baseline")
     sp.add_argument("--min-refine", type=float, default=600, help="minimum baseline for --refine, s")
@@ -956,6 +1047,7 @@ def main(argv=None):
     g2.add_argument("--period-ms", type=float, default=None, help="new beat period in ms")
     g2.add_argument("--every", type=float, default=None, help="new beat/show period in seconds")
     rp.add_argument("--epoch", type=float, default=None, help="new Unix time of beat 0 (default: keep)")
+    add_show_args(rp)
 
     sub.add_parser("report", help="drift statistics per device and over all devices, from the log")
 
@@ -970,6 +1062,8 @@ def main(argv=None):
 
     args = ap.parse_args(argv)
     try:
+        if getattr(args, "list_assign", False):
+            return cmd_list_assign(args)
         if args.cmd == "list":
             cmd_list(args)
         elif args.cmd == "report":
