@@ -38,3 +38,5 @@ same catalog (`tools/lb_stack.py`).[^lb-readme]
 
 [^lb-readme]: Lightning Bugs README
 [^catalog]: lb_catalog.py (formats, variants, traits, models)
+
+**`show_cfg` (word 34)** is `effect | slot << 8 | nslots << 16 | layout << 24`. The layout byte (the unit's LED numbering) was added in firmware 0.6.0 without a format bump: older firmware ignores the top byte, and `lb_catalog` exposes it as the `layout` feature, available from 0.6.0. See [effects and slots](effects-and-slots.md).

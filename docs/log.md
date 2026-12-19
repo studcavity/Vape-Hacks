@@ -1,5 +1,6 @@
 ## 2026-12-19
 
+- Firmware 0.6.0: LED layouts (`sketch`, `jam`) selected at sync time (`--layout`, `show_cfg` bits 24..31); `lb_flash.py dump` classifies the stock image, `classify FILE` does it offline; registry in `lb_catalog.py`, doc in `hardware/revisions.md`.
 - Wrote `lightning-bugs/plan-curved-geometry.md`, a plan for modelling the vape's wrapped display (not started).
 - Compared the stock dumps: pink&blue is upstream's Jam image (LED numbering J), Blackberry Blueberry is a different image with the sketch numbering (S). New `hardware/revisions.md`.
 - `tooling/swd-wiring.md`: reversing the USB-C harness is the first thing to try when a unit stops answering SWD.

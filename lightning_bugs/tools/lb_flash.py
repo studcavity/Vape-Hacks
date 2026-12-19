@@ -44,6 +44,7 @@ BUILD_DIR = ROOT / "build"
 CANARY_FILE = ROOT / ".lb_canary.json"
 sys.path.insert(0, str(ROOT / "host"))
 import lb_catalog  # noqa: E402  (pure data; the models lb_sync.py also knows)
+import lb_images  # noqa: E402  (classifies a dump: which LED numbering)
 
 # The py32duino board identifier depends on how the core was installed; override
 # with --fqbn. Run `arduino-cli board listall PY32` to find yours.
@@ -580,8 +581,28 @@ def cmd_dump(args) -> Path:
         log(f"dumped {size} bytes from 0x{FLASH_BASE:08x}, ONE read only (not cross-checked), sha256 {digest}")
         log("Dump again later and compare the sha256 values before trusting this as a backup.")
     log(f"saved {out}")
+    log_classification(first)
     log("Copy it somewhere durable before this machine goes away (a sandbox's files are lost when it exits).")
     return out
+
+
+def log_classification(data: bytes) -> None:
+    """Say which stock image / LED numbering this is. Never fails the dump: the backup is already saved."""
+    try:
+        for line in lb_images.describe(lb_images.classify(data)):
+            log(line)
+    except Exception as e:      # a classifier bug must not hide a good backup
+        log(f"(could not classify the image: {e})")
+
+
+def cmd_classify(args) -> None:
+    """Classify existing dump files; needs no probe."""
+    for name in args.files:
+        p = Path(name)
+        if not p.is_file():
+            raise Fail(f"no such file: {p}")
+        log(f"{p}:")
+        log_classification(p.read_bytes())
 
 
 # ─── watch ───────────────────────────────────────────────────────────────────
@@ -712,7 +733,9 @@ def main() -> int:
     op = sub.add_parser("options", help="read the option bytes and DBGMCU registers (read-only)")
     op.add_argument("--poll", action="store_true", help="keep retrying until the chip answers (a sleeping unit)")
     op.add_argument("--timeout", type=float, default=120.0, metavar="SECONDS", help="with --poll: give up after this long")
-    dp = sub.add_parser("dump", help="read the flash twice, compare, save a backup")
+    cp = sub.add_parser("classify", help="say which stock image / LED numbering a saved dump is (no probe needed)")
+    cp.add_argument("files", nargs="+", metavar="FILE")
+    dp = sub.add_parser("dump", help="read the flash twice, compare, save a backup (and say which LED numbering it is)")
     dp.add_argument("--output", "-o", help="file to write (default backups/dump_<time>_<sha>.bin; never overwritten)")
     dp.add_argument("--size", type=lambda s: int(s, 0), default=FLASH_SIZE,
                     help=f"bytes to read from 0x{FLASH_BASE:08x} (default {FLASH_SIZE})")
@@ -737,7 +760,7 @@ def main() -> int:
     if args.sketch != Path(args.sketch).name or not (SKETCH_DIR / f"{args.sketch}.ino").is_file():
         ap.error(f"no sketch firmware/{args.sketch}/{args.sketch}.ino")
     try:
-        {"check": cmd_check, "build": cmd_build, "watch": cmd_watch, "options": cmd_options, "dump": cmd_dump, "flash": cmd_flash}[args.cmd](args)
+        {"check": cmd_check, "build": cmd_build, "watch": cmd_watch, "options": cmd_options, "dump": cmd_dump, "flash": cmd_flash, "classify": cmd_classify}[args.cmd](args)
     except Fail as e:
         log(f"error: {e}")
         return 1

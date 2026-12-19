@@ -17,7 +17,7 @@ sources:
 position from [our coordinates](../display/pulsex-sketch-layout.md), and plays the show's effects (comet, chaser, wipe) on them.
 
 - **Arrangement.** Presets (row at the firmware's spacing, wide row, column, grid, ring, row with alternate units upside down), or drag units, edit x, y and rotation
-  in the table, add or remove units. Up/down arrows renumber slots; "Slots by x" sorts them left to right.
+  in the table, add or remove units. Each unit also has a **layout** (its LED numbering: `sketch` or `jam`, see [revisions](../hardware/revisions.md)); a unit whose layout has no LED positions plays the comet during a wipe, as the firmware does. Up/down arrows renumber slots; "Slots by x" sorts them left to right.
 - **Playback.** Pause, scrub step by step, speed 0.25 to 2x, and the dark gap between shows (set it to your `--every` minus the show length).
 - **What it can and cannot show.** The firmware knows a unit's **slot** and the **slot count** only, never where units are. The page feeds each unit exactly those two
   numbers, so it shows what the units will really do. A wipe over units that are not a left-to-right row at about 5.2 radii looks wrong, and the page says so; that is the

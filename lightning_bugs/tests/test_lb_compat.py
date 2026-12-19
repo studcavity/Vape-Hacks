@@ -239,7 +239,7 @@ def test_real_catalog_supports_every_command_on_current_firmware_over_swd():
     cat = lb_catalog.CATALOG
     layout = cat.formats.layout(4, 0)
     w = [0] * layout.words
-    w[2], w[3], w[4] = 4 << 16, layout.words, 4 << 8
+    w[2], w[3], w[4] = 4 << 16, layout.words, 6 << 8        # format 4.0, firmware 0.6.0 (layouts)
     u = cat.unit_from_words(w, transport="swd")
     for name in cat.commands:
         assert cat.check_command(u, name) == []
