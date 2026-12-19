@@ -27,6 +27,13 @@ All three units are regular **Geek Bar Pulse X** (not the Pulse X **Jam** that t
 
 **pink&blue was restored to its stock firmware (2026-12-19)** from the verified dump with `pyocd flash` (not `lb_flash.py flash`, which rejects a stock image because stock code contains flash-unlock keys). A read-back was byte-identical to the dump (sha256 `91211743…`, including the data page), so the layout config sector is gone too. It is now a normal stock unit again: SWD only answers in short windows after waking it, so use `--poll`/`--wait`. Reason: the owner has two more units to try, and decided not to give cross-effect synchronicity (a `pnb` unit playing its comet in time with a neighbour's wipe) its own mechanism: effects stay independent.
 
+**Restoring a unit to stock: `lb_flash.py restore IMAGE`** (owner's plan, 2026-12-19: put every unit back on stock firmware before leaving the project for a while, for reliable sleep). `IMAGE` is a full 64 KB dump
+of a unit with the **same stock image** (`classify` says which; the image must be a registered one). Our flash only wrote the first 20 KB, so a unit's own data page (`0xF000`+, `aa 55 aa 55 <counter> 78 56 34 12` records)
+is intact and must stay: `restore` writes only `0x0000` to `0xEFFF` of the image (`pyocd flash`, not `lb_flash.py flash`, which refuses stock code), reads the whole flash back, and fails unless the code equals the image
+and the data page is byte-for-byte what it was before. `--dry-run` only reads and reports how many bytes differ (expect them all inside the first 20 KB). A unit with no dump of its own can take another unit's image of the
+same family: the images are identical outside the data page (Blackberry Blueberry and Strawberry B-Burst share one; so presumably Orange, whose dump is held by the owner). After a restore the unit is stock again: it answers
+SWD only in short windows after waking (`--poll`/`--wait`), and Strawberry B-Burst wakes only from the power cable.
+
 **Current row (2026-12-19):** Orange slot 0, Strawberry B-Burst slot 1, Blackberry Blueberry slot 2, all `wipe`, `--nslots 3`, a show every 15 s. pink&blue is back on stock firmware and not in the row.
 
 **Row order for the wipe (owner, 2026-12-19), left to right = slot:** 0 Orange Fucking Fab, 1 pink&blue, 2 Blackberry Blueberry (`--nslots 3`, about 5.2 halo radii centre to centre).
