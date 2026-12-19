@@ -88,7 +88,7 @@ def test_the_show_draws_only_the_halo_ring_and_the_x_logo(effects_exe, effect, n
 # ─── wipe ────────────────────────────────────────────────────────────────────
 def dump_frames(exe, effect, nslots):
     """{(slot, k): [144 brightness values]} from the sketch's own render()."""
-    out = subprocess.run([str(exe), str(effect), str(nslots), "dump"], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run([str(exe), str(effect), str(nslots), "0", "dump"], capture_output=True, text=True, check=True).stdout
     frames = {}
     for line in out.split("\n"):
         if line.startswith("frame "):

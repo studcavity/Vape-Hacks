@@ -42,7 +42,6 @@
 // ─── Show timing ─────────────────────────────────────────────────────────────
 #define COMET_STEP_MS  50                                  // one halo LED per step, as in the stock chase
 #define COMET_LAPS     9
-#define COMET_FRAMES   (LB_RING_COUNT * COMET_LAPS)        // 126 frames, 6.3 s
 #define CHASER_STEP_MS 25
 #define CHASER_DWELL   2                                   // steps each unit stays lit: 50 ms
 #define WIPE_STEP_MS   20
@@ -151,12 +150,28 @@ static void sleepLowBattery() {
     lbPowerWoke(&lbPower, millis());
 }
 
+// ─── LED layouts ─────────────────────────────────────────────────────────────
+// Stock firmware images number the LEDs differently (docs/hardware/revisions.md). A layout names the numbering a
+// unit has: its halo ring, its centre cluster, and whether we know where each LED is (sketch_pos.h, needed by the
+// wipe). The host writes the layout id into show_cfg bits 24..31 (lb_sync.py --layout); an unknown id means 0.
+//   0 sketch  the third-party Pulse X sketch's numbering, verified on the canary (pulsex_map.h): 14-LED ring, X logo
+//   1 jam     upstream's Jam numbering (matrix_map.h HALO_MAP): 13-LED ring, 3-LED centre; no positions yet
+// (struct Layout is in lb_show.h: the Arduino prototype generator needs the type before the functions that use it.)
+#define LB_LAYOUT_COUNT 2
+static const Layout LAYOUTS[LB_LAYOUT_COUNT] = {
+    { LB_RING,  LB_RING_COUNT,   LB_CENTER,                  LB_CENTER_COUNT,   true  },   // 0 sketch
+    { HALO_MAP, HALO_RING_COUNT, HALO_MAP + HALO_RING_COUNT, HALO_CENTER_COUNT, false },   // 1 jam
+};
+static uint8_t layoutIdOf(uint32_t cfg) { uint8_t id = (uint8_t)(cfg >> 24); return id < LB_LAYOUT_COUNT ? id : 0; }
+static const Layout &layoutNow() { return LAYOUTS[layoutIdOf(lbS.show_cfg)]; }
+
 // Three short centre-cluster flashes: "low battery, going back to sleep".
 static void lowBatteryBlink() {
     ledPower(true);
+    const Layout &L = layoutNow();
     for (int i = 0; i < 3; i++) {
         clearFrame();
-        for (int c = 0; c < LB_CENTER_COUNT; c++) frame[LB_CENTER[c]] = 0xFF;
+        for (int c = 0; c < L.ncenter; c++) frame[L.center[c]] = 0xFF;
         sendFrame();
         delay(100);
         clearFrame();
@@ -191,9 +206,10 @@ static bool powerOk() { return lbPowerAction(&lbPower, millis()) == LB_PWR_RUN; 
 
 // ─── Boot guard indicator: single halo LED spinning ──────────────────────────
 static void guardSpinner(uint32_t elapsedMs) {
+    const Layout &L = layoutNow();
     clearFrame();
-    frame[LB_RING[(elapsedMs / 80) % LB_RING_COUNT]] = 0xFF;
-    if (lbBlock.hold) for (int i = 0; i < LB_CENTER_COUNT; i++) frame[LB_CENTER[i]] = 0xFF;
+    frame[L.ring[(elapsedMs / 80) % L.nring]] = 0xFF;
+    if (lbBlock.hold) for (int i = 0; i < L.ncenter; i++) frame[L.center[i]] = 0xFF;
     sendFrame();
 }
 
@@ -202,19 +218,20 @@ static void guardSpinner(uint32_t elapsedMs) {
 // (step k since the show started, this unit's slot, how many units there are), so
 // a late or resynced unit draws the frame it should be on, and units differ only
 // by `slot`. To add an effect: write frames()/render(), add it to EFFECTS and to
-// EFFECT_NAMES in host/lb_sync.py. The host writes effect/slot/nslots with the sync
+// EFFECT_NAMES in host/lb_sync.py. The host writes effect/slot/nslots/layout with the sync
 // (lbBlock.show_cfg); 0 means the comet, as before slots existed.
 // Comet chase: head on ring LED (k mod 13), tails on the two LEDs behind it, centre
 // cluster following the breathe table over one lap. Ignores slot.
-static uint32_t cometFrames(const ShowCtx &) { return COMET_FRAMES; }
+static uint32_t cometFrames(const ShowCtx &c) { return (uint32_t)LAYOUTS[c.layout].nring * COMET_LAPS; }   // sketch: 126 steps, 6.3 s
 static void cometRender(const ShowCtx &c) {
-    uint32_t i = c.k % LB_RING_COUNT;
+    const Layout &L = LAYOUTS[c.layout];
+    uint32_t n = L.nring, i = c.k % n;
     clearFrame();
-    uint8_t cb = BREATHE_TABLE[(uint8_t)(i * 256 / LB_RING_COUNT)];
-    for (int j = 0; j < LB_CENTER_COUNT; j++) frame[LB_CENTER[j]] = cb;
-    frame[LB_RING[i]]                                      = 0xFF;
-    frame[LB_RING[(i + LB_RING_COUNT - 1) % LB_RING_COUNT]] = 0x50;
-    frame[LB_RING[(i + LB_RING_COUNT - 2) % LB_RING_COUNT]] = 0x18;
+    uint8_t cb = BREATHE_TABLE[(uint8_t)(i * 256 / n)];
+    for (int j = 0; j < L.ncenter; j++) frame[L.center[j]] = cb;
+    frame[L.ring[i]]               = 0xFF;
+    frame[L.ring[(i + n - 1) % n]] = 0x50;
+    frame[L.ring[(i + n - 2) % n]] = 0x18;
 }
 
 // Chaser: the whole halo flashes briefly, one unit after another in slot order.
@@ -225,15 +242,17 @@ static void chaserRender(const ShowCtx &c) {
     uint8_t v = (c.k >= mine && c.k < mine + CHASER_DWELL) ? LEVEL[c.k - mine] : 0;
     clearFrame();
     if (v) {
-        for (int j = 0; j < LB_RING_COUNT; j++)   frame[LB_RING[j]]   = v;
-        for (int j = 0; j < LB_CENTER_COUNT; j++) frame[LB_CENTER[j]] = v;
+        const Layout &L = LAYOUTS[c.layout];
+        for (int j = 0; j < L.nring; j++)   frame[L.ring[j]]     = v;
+        for (int j = 0; j < L.ncenter; j++) frame[L.center[j]]   = v;
     }
 }
 
 // Wipe: a bright bar with a fading tail sweeps left to right across the whole row, over every LED of every
 // unit, as if the row were one display. Slot N sits N * WIPE_PITCH to the right of slot 0 (arrange the units left
 // to right in slot order, about that far apart centre to centre); LED positions are in sketch_pos.h. The bar
-// starts just left of slot 0 and ends when its tail has cleared the last unit.
+// starts just left of slot 0 and ends when its tail has cleared the last unit. It needs LED positions, so a
+// layout without them (jam) plays the comet instead (see currentEffect).
 static int16_t wipeUMin() { int16_t m = SKP_U[0]; for (int i = 1; i < 144; i++) if (SKP_U[i] < m) m = SKP_U[i]; return m; }
 static int16_t wipeUMax() { int16_t m = SKP_U[0]; for (int i = 1; i < 144; i++) if (SKP_U[i] > m) m = SKP_U[i]; return m; }
 static uint32_t wipeFrames(const ShowCtx &c) {
@@ -251,6 +270,7 @@ static void wipeRender(const ShowCtx &c) {
 }
 
 #define EFFECT_COMET 0
+#define EFFECT_WIPE  2
 static const Effect EFFECTS[] = {
     { COMET_STEP_MS,  cometFrames,  cometRender  },        // 0
     { CHASER_STEP_MS, chaserFrames, chaserRender },        // 1
@@ -260,8 +280,9 @@ static const Effect EFFECTS[] = {
 // The effect and context the host configured (adopted with the last sync).
 static const Effect &currentEffect(ShowCtx &c) {
     uint32_t cfg = lbS.show_cfg;
-    c.k = 0; c.slot = (uint8_t)(cfg >> 8); c.nslots = (uint8_t)(cfg >> 16);
+    c.k = 0; c.slot = (uint8_t)(cfg >> 8); c.nslots = (uint8_t)(cfg >> 16); c.layout = layoutIdOf(cfg);
     uint8_t id = (uint8_t)cfg;
+    if (id == EFFECT_WIPE && !LAYOUTS[c.layout].positions) id = EFFECT_COMET;
     return EFFECTS[id < sizeof(EFFECTS) / sizeof(EFFECTS[0]) ? id : EFFECT_COMET];
 }
 
@@ -294,7 +315,7 @@ static bool playShow(int64_t startUs) {
 static void unsyncedBlink() {
     ledPower(true);
     clearFrame();
-    for (int i = 0; i < LB_CENTER_COUNT; i++) frame[LB_CENTER[i]] = 0xFF;
+    { const Layout &L = layoutNow(); for (int i = 0; i < L.ncenter; i++) frame[L.center[i]] = 0xFF; }
     sendFrame();
     delay(100);
     ledsDark();

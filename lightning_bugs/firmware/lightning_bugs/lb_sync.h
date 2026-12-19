@@ -108,7 +108,7 @@ struct LbSyncBlock {
     // ── board model (the host maps this id to what the board can do; see host/lb_catalog.py) ──
     uint32_t model_id;                 // [33] LB_MODEL_ID
     // ── what this unit plays (adopted with the sync; 0 = comet, no identity) ──
-    volatile uint32_t show_cfg;        // [34] effect | slot << 8 | nslots << 16 (one word: written atomically)
+    volatile uint32_t show_cfg;        // [34] effect | slot << 8 | nslots << 16 | layout << 24 (one word: written atomically)
 };
 #define LB_BLOCK_WORDS (sizeof(LbSyncBlock) / 4)
 
