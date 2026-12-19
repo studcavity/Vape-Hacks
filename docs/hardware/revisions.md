@@ -30,15 +30,17 @@ A **layout** is one LED numbering. It has an id (written to the unit at sync tim
 | Id | Name | Numbering | Ring / centre | LED positions | Signature (a byte run in the stock image) |
 |---|---|---|---|---|---|
 | 0 | `sketch` | the third-party Pulse X sketch's (confirmed on the canary) | 14 ring, 12-LED X logo | yes (`pulsex-sketch-coords.csv`) | ring `30..39, 56..59` |
-| 1 | `jam` | pink&blue's own map (below), close to upstream's `matrix_map.h` | 12 ring (33 to 44), 4-stroke X (45 to 48) | **no** | upstream's `HALO_MAP`: `33..45, 48, 47, 46` (what the stock image contains) |
+| 1 | `pnb` | pink&blue's own map (below), close to upstream's `matrix_map.h` | 12 ring (33 to 44), 4-stroke X (45 to 48) | **no** | upstream's `HALO_MAP`: `33..45, 48, 47, 46` (what the stock image contains) |
 
-Default is `sketch` (what every unit used before layouts existed). A `jam` unit plays the comet during a wipe, because the wipe needs positions. `jam`'s ring and centre come from `lb_scan` on pink&blue (above); the ring's order is assumed to be numeric and has not been checked yet. The signature is upstream's table because that is what the stock image contains.
+**Why `pnb` and not `jam`:** pink&blue's stock image is upstream's Jam image, but the owner's unit is sold as a Pulse X and its LED map differs from upstream's Jam tables (see below). Whether it is a repackaged Jam or a third revision is unknown, so the layout is named for the unit it was measured on. The *image* is still called upstream's Jam image, because that is a fact about the bytes.
+
+Default is `sketch` (what every unit used before layouts existed). A `pnb` unit plays the comet during a wipe, because the wipe needs positions. `pnb`'s ring and centre come from `lb_scan` on pink&blue (above); the ring's order is assumed to be numeric and has not been checked yet. The signature is upstream's table because that is what the stock image contains.
 
 Known stock images (the sha256 is of the dump with the data page blanked):
 
 | Masked sha256 | Layout | Seen on |
 |---|---|---|
-| `c71b0e3dbe97…` | `jam` | the upstream project's `backup_flash.bin`; pink&blue |
+| `c71b0e3dbe97…` | `pnb` | the upstream project's `backup_flash.bin`; pink&blue |
 | `aff8d5a694ca…` | `sketch` | Blackberry Blueberry (layout from its table signature; not yet confirmed on its hardware) |
 
 ## Procedure for a new unit
@@ -80,9 +82,9 @@ Known stock images (the sha256 is of the dump with the data page blanked):
 | 134 | the right again | `lb_scan` |
 | 135 to 143 | not reported | |
 
-Not yet known: the order of the ring (clockwise as the numbers rise?), where the left and right LEDs sit, and what 133 and 134 are. This is the `jam` layout's real table. Compared with the `sketch` numbering it is a different panel: the X has 4 strokes (the Pulse X canary has 12), the bolt and droplet are single LEDs at 32 and 49, and the digits are at 0 to 31. Upstream's table for the same image says ring 33 to 45 and centre 46 to 48, so upstream is off by one byte at the ring/X boundary (byte 45) for this unit.
+Not yet known: the order of the ring (clockwise as the numbers rise?), where the left and right LEDs sit, and what 133 and 134 are. This is the `pnb` layout's real table. Compared with the `sketch` numbering it is a different panel: the X has 4 strokes (the Pulse X canary has 12), the bolt and droplet are single LEDs at 32 and 49, and the digits are at 0 to 31. Upstream's table for the same image says ring 33 to 45 and centre 46 to 48, so upstream is off by one byte at the ring/X boundary (byte 45) for this unit.
 
-So pink&blue agrees with upstream for the digits, the bolt (32), the droplet (49) and the three centre strokes, and **disagrees for the ring table**. That is neither the `sketch` numbering (where bytes 16 to 27 are the X, and the bolt and droplet are 28/29 and 60/61) nor upstream's `HALO_MAP` as written. Upstream's other tables (outer ring, bars, columns) are probably also off. A byte-by-byte `lb_scan` of pink&blue is the way to get the real table; until then the `jam` layout's ring in the firmware is known to be partly wrong, 
+So pink&blue agrees with upstream for the digits, the bolt (32), the droplet (49) and the three centre strokes, and **disagrees for the ring table**. That is neither the `sketch` numbering (where bytes 16 to 27 are the X, and the bolt and droplet are 28/29 and 60/61) nor upstream's `HALO_MAP` as written. Upstream's other tables (outer ring, bars, columns) are probably also off. A byte-by-byte `lb_scan` of pink&blue is the way to get the real table; until then the `pnb` layout's ring in the firmware is known to be partly wrong, 
 
 **What the dumps do not show.** Both images have the same stack pointer (`0x20000A78`), reset vector (`0x080000D9`) and extent (61,568 bytes). Whether pink&blue is a Pulse X that ships the Jam image or is a Jam sold or labelled as a Pulse X is **not known** from the dump: the image alone cannot say.
 

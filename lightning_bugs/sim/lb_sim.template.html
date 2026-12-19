@@ -196,8 +196,8 @@
       html = isRow
         ? `<div class="note ok">Slots run left to right at about the firmware's pitch, so the wipe crosses the row as one bar.</div>`
         : `<div class="note warn">Not a left-to-right row at ${PITCH.toFixed(1)} radii. The firmware only knows slot numbers, so each unit still draws the bar as if it sat at <code>slot × ${PITCH.toFixed(1)}</code> to the right of slot 0, along its own left-to-right axis. That is what you see here.</div>`;
-      const jam = S.units.map((u, i) => (E.layouts[u.layout].positions ? -1 : i)).filter((i) => i >= 0);
-      if (jam.length) html += `<div class="note warn">Slot${jam.length > 1 ? "s" : ""} ${jam.join(", ")} ${jam.length > 1 ? "have" : "has"} a layout without LED positions, so ${jam.length > 1 ? "they play" : "it plays"} the comet instead of the wipe (as the firmware does).</div>`;
+      const noPos = S.units.map((u, i) => (E.layouts[u.layout].positions ? -1 : i)).filter((i) => i >= 0);
+      if (noPos.length) html += `<div class="note warn">Slot${noPos.length > 1 ? "s" : ""} ${noPos.join(", ")} ${noPos.length > 1 ? "have" : "has"} a layout without LED positions, so ${noPos.length > 1 ? "they play" : "it plays"} the comet instead of the wipe (as the firmware does).</div>`;
     } else if (S.effect === "chaser" && n > 1) {
       html = `<div class="note">The chaser follows slot order only; position does not matter.</div>`;
     }

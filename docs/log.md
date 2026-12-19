@@ -1,7 +1,8 @@
 ## 2026-12-19
 
 - pink&blue run with `lb_sweep` (J band): digits, bolt, droplet, centre match upstream; the ring table does not. `lb_scan` flashed to map it byte by byte.
-- Firmware 0.6.0: LED layouts (`sketch`, `jam`) selected at sync time (`--layout`, `show_cfg` bits 24..31); `lb_flash.py dump` classifies the stock image, `classify FILE` does it offline; registry in `lb_catalog.py`, doc in `hardware/revisions.md`.
+- Renamed the second layout `jam` -> `pnb` (pink&blue): its identity (repackaged Jam or a third revision) is unknown.
+- Firmware 0.6.0: LED layouts (`sketch`, `pnb`) selected at sync time (`--layout`, `show_cfg` bits 24..31); `lb_flash.py dump` classifies the stock image, `classify FILE` does it offline; registry in `lb_catalog.py`, doc in `hardware/revisions.md`.
 - Wrote `lightning-bugs/plan-curved-geometry.md`, a plan for modelling the vape's wrapped display (not started).
 - Compared the stock dumps: pink&blue is upstream's Jam image (LED numbering J), Blackberry Blueberry is a different image with the sketch numbering (S). New `hardware/revisions.md`.
 - `tooling/swd-wiring.md`: reversing the USB-C harness is the first thing to try when a unit stops answering SWD.

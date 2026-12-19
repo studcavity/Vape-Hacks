@@ -155,8 +155,8 @@ def test_wipe_ends_dark_and_has_a_fading_tail(effects_exe):
 
 
 # ─── layouts (LED numbering chosen at sync time) ─────────────────────────────
-JAM_RING = list(range(33, 45))            # the jam layout, as seen on pink&blue: 12-LED ring, bytes 33..44
-JAM_CENTRE = [45, 46, 47, 48]            # and a 4-stroke X
+PNB_RING = list(range(33, 45))            # the pnb layout (pink&blue): 12-LED ring, bytes 33..44
+PNB_CENTRE = [45, 46, 47, 48]            # and a 4-stroke X
 
 
 def touched(exe, effect, nslots, layout):
@@ -165,14 +165,14 @@ def touched(exe, effect, nslots, layout):
     return sorted(int(x) for x in line[6:].split(",")) if line[6:] else []
 
 
-def test_jam_layout_comet_is_a_12_led_ring_for_5_4_s(effects_exe):
+def test_pnb_layout_comet_is_a_12_led_ring_for_5_4_s(effects_exe):
     step_ms, frames, _ = render(effects_exe, 0, 0, 1)
     assert (step_ms, frames, step_ms * frames) == (50, 108, 5400)
 
 
-def test_jam_layout_draws_only_its_ring_and_x_bytes(effects_exe):
+def test_pnb_layout_draws_only_its_ring_and_x_bytes(effects_exe):
     for effect in (0, 1):
-        assert touched(effects_exe, effect, 3, 1) == sorted(JAM_RING + JAM_CENTRE)
+        assert touched(effects_exe, effect, 3, 1) == sorted(PNB_RING + PNB_CENTRE)
 
 
 def test_sketch_layout_is_unchanged_by_the_layout_argument(effects_exe):

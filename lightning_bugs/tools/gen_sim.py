@@ -33,17 +33,17 @@ def build_data() -> str:
     consts = {n: int(re.search(r"^#define\s+%s\s+(\d+)" % n, ino, re.M).group(1)) for n in CONSTS}
     pm = (FW / "pulsex_map.h").read_text()
     mm = (FW / "matrix_map.h").read_text()
-    jm = (FW / "jam_map.h").read_text()
+    jm = (FW / "pnb_map.h").read_text()
     data = {
         "u": [round(float(r["u"]) * 100) for r in rows],
         "v": [round(float(r["v"]) * 100) for r in rows],
         "region": [r["region"] for r in rows],
         "confidence": [r["confidence"] for r in rows],
         "breathe": c_array(mm, "BREATHE_TABLE"),
-        # index = layout id (LAYOUTS in lightning_bugs.ino, LAYOUTS in lb_catalog.py): sketch, jam
+        # index = layout id (LAYOUTS in lightning_bugs.ino, LAYOUTS in lb_catalog.py): sketch, pnb
         "layouts": [
             {"name": "sketch", "ring": c_array(pm, "LB_RING"), "center": c_array(pm, "LB_CENTER"), "positions": True},
-            {"name": "jam", "ring": c_array(jm, "LB_JAM_RING"), "center": c_array(jm, "LB_JAM_CENTER"), "positions": False},
+            {"name": "pnb", "ring": c_array(jm, "LB_PNB_RING"), "center": c_array(jm, "LB_PNB_CENTER"), "positions": False},
         ],
         "consts": consts,
     }

@@ -35,7 +35,7 @@
 #include <string.h>
 #include "matrix_map.h"
 #include "pulsex_map.h"
-#include "jam_map.h"
+#include "pnb_map.h"
 #include "sketch_pos.h"
 #include "lb_sync.h"
 #include "lb_show.h"
@@ -156,12 +156,12 @@ static void sleepLowBattery() {
 // unit has: its halo ring, its centre cluster, and whether we know where each LED is (sketch_pos.h, needed by the
 // wipe). The host writes the layout id into show_cfg bits 24..31 (lb_sync.py --layout); an unknown id means 0.
 //   0 sketch  the third-party Pulse X sketch's numbering, verified on the canary (pulsex_map.h): 14-LED ring, X logo
-//   1 jam     the Jam stock image's numbering as seen on pink&blue (jam_map.h): 12-LED ring, 4-stroke X; no positions yet
+//   1 pnb     pink&blue's numbering (pnb_map.h; its stock image is upstream's Jam image): 12-LED ring, 4-stroke X; no positions yet
 // (struct Layout is in lb_show.h: the Arduino prototype generator needs the type before the functions that use it.)
 #define LB_LAYOUT_COUNT 2
 static const Layout LAYOUTS[LB_LAYOUT_COUNT] = {
     { LB_RING,  LB_RING_COUNT,   LB_CENTER,                  LB_CENTER_COUNT,   true  },   // 0 sketch
-    { LB_JAM_RING, LB_JAM_RING_COUNT, LB_JAM_CENTER,         LB_JAM_CENTER_COUNT, false },  // 1 jam
+    { LB_PNB_RING, LB_PNB_RING_COUNT, LB_PNB_CENTER,         LB_PNB_CENTER_COUNT, false },  // 1 pnb
 };
 static uint8_t layoutIdOf(uint32_t cfg) { uint8_t id = (uint8_t)(cfg >> 24); return id < LB_LAYOUT_COUNT ? id : 0; }
 static const Layout &layoutNow() { return LAYOUTS[layoutIdOf(lbS.show_cfg)]; }
@@ -253,7 +253,7 @@ static void chaserRender(const ShowCtx &c) {
 // unit, as if the row were one display. Slot N sits N * WIPE_PITCH to the right of slot 0 (arrange the units left
 // to right in slot order, about that far apart centre to centre); LED positions are in sketch_pos.h. The bar
 // starts just left of slot 0 and ends when its tail has cleared the last unit. It needs LED positions, so a
-// layout without them (jam) plays the comet instead (see currentEffect).
+// layout without them (pnb) plays the comet instead (see currentEffect).
 static int16_t wipeUMin() { int16_t m = SKP_U[0]; for (int i = 1; i < 144; i++) if (SKP_U[i] < m) m = SKP_U[i]; return m; }
 static int16_t wipeUMax() { int16_t m = SKP_U[0]; for (int i = 1; i < 144; i++) if (SKP_U[i] > m) m = SKP_U[i]; return m; }
 static uint32_t wipeFrames(const ShowCtx &c) {

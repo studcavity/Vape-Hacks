@@ -44,17 +44,17 @@ def test_firmware_has_exactly_the_registered_layouts():
 
 
 def test_signatures_are_the_firmwares_own_ring_tables():
-    sketch, jam = (lb_catalog.LAYOUTS[i] for i in (0, 1))
+    sketch, pnb = (lb_catalog.LAYOUTS[i] for i in (0, 1))
     assert list(sketch.signature) == c_array((FW / "pulsex_map.h").read_text(), "LB_RING")
-    # the jam signature is what the *stock image* contains (upstream's table), not what the firmware draws
+    # the pnb signature is what the *stock image* contains (upstream's table), not what the firmware draws
     mm = (FW / "matrix_map.h").read_text()
-    assert list(jam.signature) == c_array(mm, "HALO_MAP")
+    assert list(pnb.signature) == c_array(mm, "HALO_MAP")
 
 
-def test_jam_layout_tables_are_the_ones_seen_on_pink_and_blue():
-    jm = (FW / "jam_map.h").read_text()
-    assert c_array(jm, "LB_JAM_RING") == list(range(33, 45))
-    assert c_array(jm, "LB_JAM_CENTER") == [45, 46, 47, 48]
+def test_pnb_layout_tables_are_the_ones_seen_on_pink_and_blue():
+    jm = (FW / "pnb_map.h").read_text()
+    assert c_array(jm, "LB_PNB_RING") == list(range(33, 45))
+    assert c_array(jm, "LB_PNB_CENTER") == [45, 46, 47, 48]
 
 
 def test_signatures_are_distinct_and_long_enough_to_be_distinctive():
@@ -93,8 +93,8 @@ def test_a_dump_with_the_sketch_ring_table_is_layout_sketch():
     assert c.known_image is None
 
 
-def test_a_dump_with_upstreams_halo_table_is_layout_jam():
-    assert lb_images.classify(image_with((0x77FA, JAM_SIG))).layout == "jam"
+def test_a_dump_with_upstreams_halo_table_is_layout_pnb():
+    assert lb_images.classify(image_with((0x77FA, JAM_SIG))).layout == "pnb"
 
 
 def test_a_dump_with_neither_table_is_unknown_and_says_how_to_register_it():
@@ -106,7 +106,7 @@ def test_a_dump_with_neither_table_is_unknown_and_says_how_to_register_it():
 
 def test_both_tables_present_is_ambiguous_not_a_guess():
     c = lb_images.classify(image_with((0x1000, SKETCH_SIG), (0x2000, JAM_SIG)))
-    assert c.layout is None and sorted(c.layouts) == ["jam", "sketch"]
+    assert c.layout is None and sorted(c.layouts) == ["pnb", "sketch"]
     assert "AMBIGUOUS" in "\n".join(lb_images.describe(c))
 
 
@@ -133,8 +133,8 @@ def test_a_known_image_with_a_contradicting_signature_is_flagged(monkeypatch):
 def test_upstreams_own_jam_backup_is_recognised_as_the_known_jam_image():
     data = UPSTREAM.read_bytes()
     c = lb_images.classify(data)
-    assert c.layout == "jam" and c.known_layout == "jam" and "Jam image" in c.known_image
-    assert c.signature_offsets["jam"] == [0x77FA]
+    assert c.layout == "pnb" and c.known_layout == "pnb" and "Jam image" in c.known_image
+    assert c.signature_offsets["pnb"] == [0x77FA]
     assert lb_images.masked_sha256(data) == "c71b0e3dbe9738a7957daed0dfbe5e94abeb299a8b33b1c1df097dd23ba2acaf"
 
 
@@ -143,7 +143,7 @@ def test_a_unit_with_upstreams_image_but_other_counters_is_still_known():
     data = bytearray(UPSTREAM.read_bytes())
     data[0xF004:0xF008] = b"\x11\x22\x33\x44"
     c = lb_images.classify(bytes(data))
-    assert c.known_image and c.layout == "jam"
+    assert c.known_image and c.layout == "pnb"
 
 
 # ─── CLI: classify, and dump prints the classification ───────────────────────
@@ -168,7 +168,7 @@ def test_dump_prints_the_classification_after_saving(tmp_path, monkeypatch, caps
                               passes=2, poll=False, poll_timeout=5.0)
     out = lb_flash.cmd_dump(args)
     printed = capsys.readouterr().out + capsys.readouterr().err
-    assert out.exists() and "LED layout 'jam'" in printed
+    assert out.exists() and "LED layout 'pnb'" in printed
     assert hashlib.sha256(img).hexdigest()[:12] in out.name
 
 
