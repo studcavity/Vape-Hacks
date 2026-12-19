@@ -33,8 +33,7 @@ def build_data() -> str:
     consts = {n: int(re.search(r"^#define\s+%s\s+(\d+)" % n, ino, re.M).group(1)) for n in CONSTS}
     pm = (FW / "pulsex_map.h").read_text()
     mm = (FW / "matrix_map.h").read_text()
-    halo = c_array(mm, "HALO_MAP")
-    jam_ring = int(re.search(r"HALO_RING_COUNT\s*=\s*(\d+)", mm).group(1))
+    jm = (FW / "jam_map.h").read_text()
     data = {
         "u": [round(float(r["u"]) * 100) for r in rows],
         "v": [round(float(r["v"]) * 100) for r in rows],
@@ -44,7 +43,7 @@ def build_data() -> str:
         # index = layout id (LAYOUTS in lightning_bugs.ino, LAYOUTS in lb_catalog.py): sketch, jam
         "layouts": [
             {"name": "sketch", "ring": c_array(pm, "LB_RING"), "center": c_array(pm, "LB_CENTER"), "positions": True},
-            {"name": "jam", "ring": halo[:jam_ring], "center": halo[jam_ring:], "positions": False},
+            {"name": "jam", "ring": c_array(jm, "LB_JAM_RING"), "center": c_array(jm, "LB_JAM_CENTER"), "positions": False},
         ],
         "consts": consts,
     }

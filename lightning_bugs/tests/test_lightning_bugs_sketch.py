@@ -155,8 +155,8 @@ def test_wipe_ends_dark_and_has_a_fading_tail(effects_exe):
 
 
 # ─── layouts (LED numbering chosen at sync time) ─────────────────────────────
-JAM_RING = list(range(33, 46))            # upstream HALO_MAP: the 13-LED ring, bytes 33..45
-JAM_CENTRE = [48, 47, 46]
+JAM_RING = list(range(33, 45))            # the jam layout, as seen on pink&blue: 12-LED ring, bytes 33..44
+JAM_CENTRE = [45, 46, 47, 48]            # and a 4-stroke X
 
 
 def touched(exe, effect, nslots, layout):
@@ -165,12 +165,12 @@ def touched(exe, effect, nslots, layout):
     return sorted(int(x) for x in line[6:].split(",")) if line[6:] else []
 
 
-def test_jam_layout_comet_is_a_13_led_ring_for_5_85_s(effects_exe):
+def test_jam_layout_comet_is_a_12_led_ring_for_5_4_s(effects_exe):
     step_ms, frames, _ = render(effects_exe, 0, 0, 1)
-    assert (step_ms, frames, step_ms * frames) == (50, 117, 5850)
+    assert (step_ms, frames, step_ms * frames) == (50, 108, 5400)
 
 
-def test_jam_layout_draws_only_upstreams_halo_bytes(effects_exe):
+def test_jam_layout_draws_only_its_ring_and_x_bytes(effects_exe):
     for effect in (0, 1):
         assert touched(effects_exe, effect, 3, 1) == sorted(JAM_RING + JAM_CENTRE)
 
@@ -186,5 +186,5 @@ def test_an_unknown_layout_id_means_the_sketch_layout(effects_exe):
 
 def test_a_layout_without_positions_plays_the_comet_instead_of_the_wipe(effects_exe):
     assert dump_frames(effects_exe, WIPE, 3, 1) == dump_frames(effects_exe, 0, 3, 1)
-    assert render(effects_exe, WIPE, 3, 1)[:2] == (50, 117)
+    assert render(effects_exe, WIPE, 3, 1)[:2] == (50, 108)
     assert render(effects_exe, WIPE, 3, 0)[0] == 20, "the sketch layout still wipes"

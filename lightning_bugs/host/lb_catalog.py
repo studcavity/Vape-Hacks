@@ -67,7 +67,7 @@ class Layout:
 LAYOUTS = [
     Layout(0, "sketch", "the third-party Pulse X sketch's numbering (canary; 14-LED ring, X logo, positions known)",
            bytes([30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 56, 57, 58, 59])),
-    Layout(1, "jam", "upstream's Pulse X Jam numbering (matrix_map.h; 13-LED ring, 3-LED centre, no positions yet)",
+    Layout(1, "jam", "the Jam stock image's numbering as seen on pink&blue (jam_map.h; 12-LED ring, 4-stroke X, no positions yet)",
            bytes([33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 48, 47, 46])),
 ]
 LAYOUT_IDS = {l.id: l.name for l in LAYOUTS}

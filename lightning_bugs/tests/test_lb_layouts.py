@@ -46,8 +46,15 @@ def test_firmware_has_exactly_the_registered_layouts():
 def test_signatures_are_the_firmwares_own_ring_tables():
     sketch, jam = (lb_catalog.LAYOUTS[i] for i in (0, 1))
     assert list(sketch.signature) == c_array((FW / "pulsex_map.h").read_text(), "LB_RING")
+    # the jam signature is what the *stock image* contains (upstream's table), not what the firmware draws
     mm = (FW / "matrix_map.h").read_text()
     assert list(jam.signature) == c_array(mm, "HALO_MAP")
+
+
+def test_jam_layout_tables_are_the_ones_seen_on_pink_and_blue():
+    jm = (FW / "jam_map.h").read_text()
+    assert c_array(jm, "LB_JAM_RING") == list(range(33, 45))
+    assert c_array(jm, "LB_JAM_CENTER") == [45, 46, 47, 48]
 
 
 def test_signatures_are_distinct_and_long_enough_to_be_distinctive():

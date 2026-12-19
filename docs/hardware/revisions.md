@@ -30,9 +30,9 @@ A **layout** is one LED numbering. It has an id (written to the unit at sync tim
 | Id | Name | Numbering | Ring / centre | LED positions | Signature (a byte run in the stock image) |
 |---|---|---|---|---|---|
 | 0 | `sketch` | the third-party Pulse X sketch's (confirmed on the canary) | 14 ring, 12-LED X logo | yes (`pulsex-sketch-coords.csv`) | ring `30..39, 56..59` |
-| 1 | `jam` | upstream's `matrix_map.h` (from the Jam project) | 13 ring, 3-LED centre | **no** | `HALO_MAP`: `33..45, 48, 47, 46` |
+| 1 | `jam` | pink&blue's own map (below), close to upstream's `matrix_map.h` | 12 ring (33 to 44), 4-stroke X (45 to 48) | **no** | upstream's `HALO_MAP`: `33..45, 48, 47, 46` (what the stock image contains) |
 
-Default is `sketch` (what every unit used before layouts existed). A `jam` unit plays the comet during a wipe, because the wipe needs positions. `jam` has **not been verified on hardware**: it is upstream's table, matched to pink&blue by its stock image, and no probe has run on pink&blue yet.
+Default is `sketch` (what every unit used before layouts existed). A `jam` unit plays the comet during a wipe, because the wipe needs positions. `jam`'s ring and centre come from `lb_scan` on pink&blue (above); the ring's order is assumed to be numeric and has not been checked yet. The signature is upstream's table because that is what the stock image contains.
 
 Known stock images (the sha256 is of the dump with the data page blanked):
 
@@ -64,9 +64,25 @@ Known stock images (the sha256 is of the dump with the data page blanked):
 | 5 | 32 and 49, upstream's bolt and droplet | both the bolt and the droplet light (as upstream says) |
 | 6 onward | outer ring, bars, columns | "disordered" (not detailed) |
 
-**`lb_scan` byte lap on pink&blue, first partial report (owner, 2026-12-19, more to come):** byte 33 is the **lightning bolt**; bytes 34 to 45 are the **ring**; bytes 45 to 48 are the **X** (the report lists 45 in both, so 45 is either a ring LED or an X stroke, to be settled); byte 49 is the **droplet(s)**. That explains scene 3 above: upstream's "ring" 33 to 45 contains the bolt (33) and an X arm (45), so it lit a bolt, part of a ring and an X stroke, and the rest of the ring is elsewhere (the right-hand LEDs that did not light). Byte 32, which scene 5 lit with 49, is not yet identified (scene 5 showed "lightning and drops").
+## pink&blue's byte map (`lb_scan` byte lap, owner's observations, 2026-12-19)
 
-So pink&blue agrees with upstream for the digits, the bolt (32), the droplet (49) and the three centre strokes, and **disagrees for the ring table**. That is neither the `sketch` numbering (where bytes 16 to 27 are the X, and the bolt and droplet are 28/29 and 60/61) nor upstream's `HALO_MAP` as written. Upstream's other tables (outer ring, bars, columns) are probably also off. A byte-by-byte `lb_scan` of pink&blue is the way to get the real table; until then the `jam` layout's ring in the firmware is known to be partly wrong, so a `jam` unit's comet will look incomplete.
+| Bytes | What lights | Source |
+|---|---|---|
+| 0 to 15 | top digits | `lb_sweep` J scene 1 |
+| 16 to 31 | bottom digits | `lb_sweep` J scene 2 |
+| 32 | lightning bolt | `lb_scan` |
+| 33 to 44 | the ring, 12 LEDs | `lb_scan` |
+| 45 to 48 | the X: **4 strokes only** (the owner never saw it light again later in the lap) | `lb_scan` |
+| 49 | droplet | `lb_scan` |
+| 50 to 104 | the left side (55 LEDs) | `lb_scan` |
+| 105 to 132 | the right side (28 LEDs) | `lb_scan` |
+| 133 | "kind of in the middle" | `lb_scan` |
+| 134 | the right again | `lb_scan` |
+| 135 to 143 | not reported | |
+
+Not yet known: the order of the ring (clockwise as the numbers rise?), where the left and right LEDs sit, and what 133 and 134 are. This is the `jam` layout's real table. Compared with the `sketch` numbering it is a different panel: the X has 4 strokes (the Pulse X canary has 12), the bolt and droplet are single LEDs at 32 and 49, and the digits are at 0 to 31. Upstream's table for the same image says ring 33 to 45 and centre 46 to 48, so upstream is off by one byte at the ring/X boundary (byte 45) for this unit.
+
+So pink&blue agrees with upstream for the digits, the bolt (32), the droplet (49) and the three centre strokes, and **disagrees for the ring table**. That is neither the `sketch` numbering (where bytes 16 to 27 are the X, and the bolt and droplet are 28/29 and 60/61) nor upstream's `HALO_MAP` as written. Upstream's other tables (outer ring, bars, columns) are probably also off. A byte-by-byte `lb_scan` of pink&blue is the way to get the real table; until then the `jam` layout's ring in the firmware is known to be partly wrong, 
 
 **What the dumps do not show.** Both images have the same stack pointer (`0x20000A78`), reset vector (`0x080000D9`) and extent (61,568 bytes). Whether pink&blue is a Pulse X that ships the Jam image or is a Jam sold or labelled as a Pulse X is **not known** from the dump: the image alone cannot say.
 
