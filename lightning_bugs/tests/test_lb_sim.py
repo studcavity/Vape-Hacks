@@ -11,12 +11,23 @@ import sys
 
 import pytest
 
-from test_lightning_bugs_sketch import dump_frames, effects_exe, render  # noqa: F401 (effects_exe is a fixture)
+from test_lightning_bugs_sketch import dump_frames, render
 
 LB = pathlib.Path(__file__).resolve().parents[1]
 SIM = LB / "sim"
 NODE = shutil.which("node")
-needs_node = pytest.mark.skipif(NODE is None, reason="node is not installed")
+CXX = shutil.which("g++")
+needs_node = pytest.mark.skipif(NODE is None or CXX is None, reason="node or g++ is not installed")
+
+
+@pytest.fixture(scope="module")
+def firmware_exe(tmp_path_factory):
+    """The real sketch's effect table, compiled natively (same driver as test_lightning_bugs_sketch.py)."""
+    exe = tmp_path_factory.mktemp("effects") / "effects"
+    subprocess.run([CXX, "-std=c++17", "-Wall", "-Wno-unused-function", "-I", str(LB / "tests" / "fake_arduino"),
+                    "-I", str(LB / "firmware" / "lightning_bugs"), str(LB / "tests" / "fake_arduino" / "effects_driver.cpp"),
+                    "-o", str(exe)], check=True)
+    return exe
 
 EFFECTS = {"comet": 0, "chaser": 1, "wipe": 2}
 
@@ -37,18 +48,18 @@ def js_frames(name, nslots):
 @needs_node
 @pytest.mark.parametrize("name", EFFECTS)
 @pytest.mark.parametrize("nslots", [1, 3, 6])
-def test_sim_effect_matches_the_firmware_frame_for_frame(effects_exe, name, nslots):  # noqa: F811
-    step_ms, frames, _ = render(effects_exe, EFFECTS[name], nslots)
+def test_sim_effect_matches_the_firmware_frame_for_frame(firmware_exe, name, nslots):
+    step_ms, frames, _ = render(firmware_exe, EFFECTS[name], nslots)
     sim = js_frames(name, nslots)
     assert (sim["stepMs"], sim["frames"]) == (step_ms, frames)
-    fw = dump_frames(effects_exe, EFFECTS[name], nslots)
+    fw = dump_frames(firmware_exe, EFFECTS[name], nslots)
     assert len(fw) == nslots * frames
     for (slot, k), values in fw.items():
         assert sim["f"][f"{slot},{k}"] == values, f"{name} n={nslots} slot {slot} step {k}"
 
 
 @needs_node
-def test_sim_with_no_slot_count_is_a_row_of_one(effects_exe):  # noqa: F811
+def test_sim_with_no_slot_count_is_a_row_of_one():
     for name in EFFECTS:
         assert js_frames(name, 0)["f"] == js_frames(name, 1)["f"]
 

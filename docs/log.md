@@ -1,5 +1,6 @@
 ## 2026-12-19
 
+- Wipe effect (id 2, firmware 0.5.0) and the multi-unit simulator `lightning_bugs/sim/lb_sim.html`; `sketch_pos.h` moved next to the show so both use it. Test runs: `--every 15`.
 - `display/led-frame-layout.md` rewritten to the confirmed numbering; the light show now draws the 14-sector halo and X logo (`pulsex_map.h`), firmware 0.4.1, comet 6.3 s. `lb_sweep` S confirmed by the owner.
 - `display/`: canary spot checks (bytes 16, 28, 40) match the third-party numbering, not upstream's tables; `led-frame-layout.md` now warns.
 - `display/pulsex-sketch-layout.md`: first canary result from `lb_scan`: one byte = one LED, value = brightness (not bit-addressed).

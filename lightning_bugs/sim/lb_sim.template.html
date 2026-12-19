@@ -27,11 +27,14 @@
   .row { display: flex; gap: 8px; align-items: center; }
   .row > * { flex: 1; }
   .row > button { flex: 0 0 auto; }
+  .row.wrap { flex-wrap: wrap; }
+  .row.wrap > button { flex: 1 1 auto; }
   .readout { font-variant-numeric: tabular-nums; color: var(--dim); font-size: 12px; margin-top: 4px; }
   table { width: 100%; border-collapse: collapse; font-size: 12px; }
   th { text-align: left; color: var(--dim); font-weight: 500; padding: 2px 3px; }
   td { padding: 2px 2px; }
   td input, td select { padding: 2px 4px; font-size: 12px; }
+  td select { min-width: 58px; }
   td.slot { color: var(--accent); font-weight: 600; width: 22px; }
   td.btns { white-space: nowrap; text-align: right; }
   td.btns button { padding: 0 6px; font-size: 12px; }
@@ -81,7 +84,7 @@
           <option value="flip">Row, every other unit upside down</option>
         </select></div>
     </div>
-    <div class="row" style="margin-top:8px">
+    <div class="row wrap" style="margin-top:8px">
       <button id="apply">Apply preset</button>
       <button id="add">Add unit</button>
       <button id="sort">Slots by x</button>
@@ -131,7 +134,7 @@
       if (kind === "col")  us.push({ x: 0, y: i * 4.8, rot: 0 });
       if (kind === "flip") us.push({ x: i * PITCH, y: 0, rot: i % 2 ? 180 : 0 });
       if (kind === "grid") { const cols = Math.ceil(Math.sqrt(n)); us.push({ x: (i % cols) * PITCH, y: Math.floor(i / cols) * 4.8, rot: 0 }); }
-      if (kind === "ring") { const R = Math.max(3.5, n * PITCH / (2 * Math.PI)); const a = 2 * Math.PI * i / n - Math.PI / 2;
+      if (kind === "ring") { const R = Math.max(6, 1.5 * n * PITCH / (2 * Math.PI)); const a = 2 * Math.PI * i / n - Math.PI / 2;
                              us.push({ x: R * Math.cos(a), y: R * Math.sin(a), rot: 0 }); }
     }
     return us;
@@ -228,7 +231,7 @@
         const [x, y] = toScreen(...toWorld(un, D.u[i] / 100, D.v[i] / 100));
         const blue = BLUE.has(D.region[i]);
         const v = f[i];
-        if (v === 0) { ctx.fillStyle = blue ? "rgba(90,150,230,.16)" : "rgba(110,200,120,.13)"; ctx.beginPath(); ctx.arc(x, y, r0 * 0.8, 0, 6.2832); ctx.fill(); continue; }
+        if (v === 0) { ctx.fillStyle = blue ? "rgba(90,150,230,.2)" : "rgba(110,200,120,.22)"; ctx.beginPath(); ctx.arc(x, y, r0 * 0.8, 0, 6.2832); ctx.fill(); continue; }
         const a = Math.pow(v / 255, 0.75);
         const rgb = blue ? "90,170,255" : "130,255,110";
         const g = ctx.createRadialGradient(x, y, 0, x, y, r0 * 4.2);
