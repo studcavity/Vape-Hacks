@@ -37,11 +37,13 @@ def build_data() -> str:
     pm = (FW / "pulsex_map.h").read_text()
     mm = (FW / "matrix_map.h").read_text()
     jm = (FW / "pnb_map.h").read_text()
-    pl = [geo.led(float(r["u"]), float(r["v"])) for r in rows]
+    pl = geo.leds()
     data = {
         "x": [p["x"] for p in pl],               # across the body in the plan view, tenths of a mm (drawing only)
         "depth": [p["depth"] for p in pl],       # toward the viewer, tenths of a mm
         "surface": geo.surface(),                # the glass sampled by sketch u, for drawing the wipe bar on it
+        "z": [p["z"] for p in pl],               # height, tenths of a mm, up
+        "source": [p["source"] for p in pl],     # how each LED was placed: matched to a scan point, predicted, or group
         "nx": [p["nx"] for p in pl],             # outward normal in the plan (x across, y toward a viewer in front)
         "ny": [p["ny"] for p in pl],
         "body": geo.body(),

@@ -110,7 +110,7 @@
       actually are does not reach the firmware, so an arrangement that is not a left-to-right row shows what the units would really do,
       not what you might wish they did.<br><br>
       LED positions are approximate, read by eye from a hand-drawn sketch (<code>docs/display/pulsex-sketch-layout.md</code>) and wrapped onto the body with <code>docs/display/pulsex-body-geometry.md</code> (the scale and the apex are assumptions);
-      colours are indicative. Units are drawn 5.2 sketch units apart in a row, the firmware's <code>WIPE_PITCH</code> (about 78 mm in the body views).
+      colours are indicative. Units are drawn 5.2 sketch units apart in a row, the firmware's <code>WIPE_PITCH</code> (about 85 mm in the body views).
       Drag a unit to move it, drag the background to pan, scroll to zoom. Space toggles play.
     </p>
   </aside>
@@ -130,8 +130,8 @@
   const PITCH = D.consts.WIPE_PITCH / 100;                 // the firmware's row spacing, in halo radii
   // World units are 10 mm (about one halo-ring radius). Body numbers are tenths of a mm (tools/body_geometry.py).
   const B = D.body, RAD = B.radius / 100, BW = B.width / 100, BH = B.height / 100, BB = B.breadth / 100;
-  // The sketch is fitted onto the glass by one uniform scale (tools/body_geometry.py): K world units (10 mm) per sketch unit. Units' x and y are
-  // kept in sketch units (the firmware's), and drawn K times larger in the two body views.
+  // LEDs are placed on the glass from the registered scan (tools/body_geometry.py). Units' x and y are kept in sketch units (the firmware's), and
+  // drawn K times larger in the two body views, K being the mean scale of the sketch's width on the glass (world units are 10 mm).
   const K = B.mm_per_u / 10, bodyMid = 0;
   let P = K;
   const BOXES = {
@@ -323,7 +323,7 @@
           const cy = Math.cos(S.yaw * Math.PI / 180), sy = Math.sin(S.yaw * Math.PI / 180);
           for (let i = 0; i < 144; i++) {
             const face = D.nx[i] * sy + D.ny[i] * cy;                                  // > 0: faces the viewer
-            led(...toScreen(...toWorld(un, (D.x[i] * cy - D.depth[i] * sy) / 100, (D.v[i] / 100 - B.v_mid) * K)), f[i], BLUE.has(D.region[i]), Math.max(0, face));
+            led(...toScreen(...toWorld(un, (D.x[i] * cy - D.depth[i] * sy) / 100, -D.z[i] / 100)), f[i], BLUE.has(D.region[i]), Math.max(0, face));
           }
         } else {
           for (let i = 0; i < 144; i++) led(...toScreen(...toWorld(un, D.u[i] / 100, D.v[i] / 100)), f[i], BLUE.has(D.region[i]));
@@ -402,8 +402,8 @@
   $("effect").value = S.effect;
   $("effect").addEventListener("change", () => { S.effect = $("effect").value; S.t = 0; updateShow(); });
   const VIEWNOTE = {
-    front: "The sketch placed on the display glass (stand-in positions): 29 mm flat (left), the half-circle front with the ring dead centre, 13 mm flat (right). From straight on you see the half circle; the flats are edge on and squeezed against the sides. Turn the viewing angle to look along them. LEDs facing away from the viewer are dimmed. The dashed line is the wipe's bar, a line of constant position on the sketch.",
-    top: "Plan view, viewer at the bottom; the blue line is the display glass (29 mm flat, half circle, 13 mm flat) with the sketch placed on it (ring centred, one uniform scale). The dashed tick is the wipe's bar, which moves at constant speed along the glass. Position along the row only; y and rotation are ignored here.",
+    front: "LEDs placed on the display glass from the owner\'s flattened-pane scan: 29 mm flat (left), the half-circle front with the ring dead centre, 13 mm flat (right). From straight on you see the half circle; the flats are edge on and squeezed against the sides. Turn the viewing angle to look along them. LEDs facing away from the viewer are dimmed. The dashed line is a guide to where the wipe's bar is (the firmware sweeps the flat sketch, so on the real layout it is only roughly a line).",
+    top: "Plan view, viewer at the bottom; the blue line is the display glass (29 mm flat, half circle, 13 mm flat) with the LEDs placed from the scan. The dashed tick is a guide to where the wipe's bar is. Position along the row only; y and rotation are ignored here.",
     flat: "The sketch as drawn on paper, unrolled. This is not what the wipe sweeps any more (it sweeps the curved positions), so a bar can look uneven here.",
   };
   function setYaw(deg) {
