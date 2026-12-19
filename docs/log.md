@@ -1,6 +1,6 @@
 ## 2026-12-19
 
-- Restored Blackberry Blueberry (written; read-back skipped) and Strawberry B-Burst (written and read back identical, data page unchanged) to stock firmware.
+- Restored Orange (with Blackberry Blueberry's image), Blackberry Blueberry (written; read-back skipped) and Strawberry B-Burst (both Orange and Strawberry read back identical, data pages unchanged) to stock firmware. All flashed units are stock again; Blue Rancher was never touched.
 - `lb_flash.py restore IMAGE [--dry-run] [--yes] [--wait]` (branch 06): puts a recognised stock image back on a unit, code only (`0x0000` to `0xEFFF`), keeps its data page, verifies by read-back. For returning the show units to stock before the project pauses.
 - Blue Rancher: could not be dumped yet (wiggly USB-C port; woken only by the power cable then swapped for the harness). Orange confirmed the probe and harness are fine. Procedure for cable-woken units added to `tooling/swd-wiring.md`.
 - Strawberry B-Burst (`09-5c438500`) flashed with 0.6.0 and synced as slot 1 of 3 (wipe). Row: Orange 0, Strawberry 1, Blackberry Blueberry 2.
