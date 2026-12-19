@@ -53,7 +53,7 @@ def test_signatures_are_the_firmwares_own_ring_tables():
 
 def test_pnb_layout_tables_are_the_ones_seen_on_pink_and_blue():
     jm = (FW / "pnb_map.h").read_text()
-    assert c_array(jm, "LB_PNB_RING") == list(range(33, 45))
+    assert c_array(jm, "LB_PNB_RING") == list(range(44, 32, -1)), "clockwise: the bytes run counterclockwise as they rise"
     assert c_array(jm, "LB_PNB_CENTER") == [45, 46, 47, 48]
 
 
@@ -181,3 +181,75 @@ def test_a_classifier_failure_never_hides_a_good_backup(tmp_path, monkeypatch, c
                               passes=2, poll=False, poll_timeout=5.0)
     out = lb_flash.cmd_dump(args)
     assert out.exists() and "could not classify" in capsys.readouterr().out
+
+
+# ─── the layout is stored in the unit's flash and known from the first instant ─
+CONFIG_H = FW / "lb_config.h"
+CXX = __import__("shutil").which("g++")
+
+
+def test_config_constants_agree_between_firmware_and_host():
+    h = CONFIG_H.read_text()
+    assert int(re.search(r"\(\(const volatile uint32_t \*\)(0x[0-9A-Fa-f]+)u\)", h).group(1), 16) == lb_catalog.CONFIG_ADDR
+    assert int(re.search(r"#define LB_CONFIG_MAGIC (0x[0-9A-Fa-f]+)u", h).group(1), 16) == lb_catalog.CONFIG_MAGIC
+
+
+def test_config_record_is_16_bytes_with_the_magic_and_an_inverse_check():
+    r = lb_catalog.config_record(1)
+    assert len(r) == 16 and r[:4] == b"LBLY"
+    assert r[4:8] == (1).to_bytes(4, "little") and r[8:12] == (0xFFFFFFFE).to_bytes(4, "little") and r[12:] == bytes(4)
+
+
+def test_the_config_sector_is_far_above_the_firmware():
+    assert lb_catalog.CONFIG_ADDR - 0x0800_0000 >= 0xE000 and (lb_catalog.CONFIG_ADDR & 0xFFF) == 0, "sector aligned"
+
+
+@pytest.fixture(scope="module")
+def config_exe(tmp_path_factory):
+    exe = tmp_path_factory.mktemp("config") / "config"
+    subprocess.run([CXX, "-std=c++17", "-Wall", "-Wno-unused-function", "-I", str(LB / "tests" / "fake_arduino"),
+                    "-I", str(FW), str(LB / "tests" / "fake_arduino" / "config_driver.cpp"), "-o", str(exe)], check=True)
+    return exe
+
+
+def boot(exe, *words):
+    out = subprocess.run([str(exe), *[f"{w:x}" for w in words]], capture_output=True, text=True, check=True).stdout
+    return dict(tok.split("=", 1) for tok in out.split() if "=" in tok)
+
+
+def words(layout_id):
+    r = lb_catalog.config_record(layout_id)
+    return [int.from_bytes(r[i:i + 4], "little") for i in range(0, 16, 4)]
+
+
+needs_cxx = pytest.mark.skipif(CXX is None, reason="no C++ compiler")
+
+
+@needs_cxx
+def test_a_unit_with_the_pnb_record_boots_with_that_layout_in_force(config_exe):
+    r = boot(config_exe, *words(1))
+    assert r["cfg_layout"] == r["block_layout"] == r["state_layout"] == "1"
+    assert r["nring"] == "12" and r["ncenter"] == "4"
+
+
+@needs_cxx
+def test_before_any_sync_a_pnb_unit_blinks_its_own_x_and_spins_on_its_own_ring(config_exe):
+    r = boot(config_exe, *words(1))
+    assert r["blink"] == "45,46,47,48", "the X strokes, not the bottom digits the sketch layout would light"
+    assert r["spinner"] == "44", "first step of the ring, which runs clockwise from byte 44"
+
+
+@needs_cxx
+@pytest.mark.parametrize("raw", [[0, 0, 0, 0], [0xFFFFFFFF] * 4, [lb_catalog.CONFIG_MAGIC, 1, 0, 0],
+                                 [lb_catalog.CONFIG_MAGIC, 1, 0xFFFFFFFE ^ 1, 0], [0x12345678, 1, 0xFFFFFFFE, 0],
+                                 [lb_catalog.CONFIG_MAGIC, 0x101, ~0x101 & 0xFFFFFFFF, 0]])
+def test_no_record_or_a_damaged_one_means_the_sketch_layout(config_exe, raw):
+    r = boot(config_exe, *raw)
+    assert r["cfg_layout"] == "0" and r["state_layout"] == "0" and r["nring"] == "14"
+    assert r["blink"] == ",".join(str(i) for i in range(16, 28)), "blank flash: today's behaviour"
+
+
+@needs_cxx
+def test_a_record_naming_an_unknown_layout_is_kept_but_draws_the_sketch_layout(config_exe):
+    r = boot(config_exe, *words(77))
+    assert r["state_layout"] == "77" and r["nring"] == "14"

@@ -45,4 +45,4 @@ The dumps live outside this repo (`backups/*.bin` is git-ignored and the sandbox
 
 **pink&blue under the probes (2026-12-19):** it now runs `lb_sweep`/`lb_scan` (it was made the canary for the probe builds by the owner's decision). Upstream's tables are right for its digits, bolt, droplet and centre, wrong for the ring; see [revisions](../hardware/revisions.md).
 
-**pink&blue's disordered LEDs** were the show drawing the `sketch` numbering on a `pnb`-numbered unit. Firmware 0.6.0 adds layouts; sync it with `--layout pnb` ([revisions](../hardware/revisions.md)). It then plays the comet (no positions yet, so no wipe).
+**pink&blue's disordered LEDs** were the show drawing the `sketch` numbering on a `pnb`-numbered unit. Firmware 0.6.0 adds layouts; store its layout with `lb_flash.py set-layout pnb` ([revisions](../hardware/revisions.md)). It then plays the comet (no positions yet, so no wipe). Seen on it: the ring runs in order, the X breathes once per lap, nothing stray; and the pre-sync blink lit the bottom digits until the layout was stored in flash.

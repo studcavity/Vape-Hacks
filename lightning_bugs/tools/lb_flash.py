@@ -146,6 +146,9 @@ def check_binary(elf: Path | None, binf: Path) -> list[str]:
     for name, pat in UNLOCK_KEYS.items():
         if pat in data:
             problems.append(f"{binf.name}: contains flash unlock key {name}")
+    if len(data) > lb_catalog.CONFIG_ADDR - FLASH_BASE:
+        problems.append(f"{binf.name}: {len(data)} bytes would reach the unit config sector at "
+                        f"0x{lb_catalog.CONFIG_ADDR:08X} (limit {lb_catalog.CONFIG_ADDR - FLASH_BASE})")
     return problems
 
 
@@ -379,6 +382,37 @@ def cmd_flash(args) -> None:
         CANARY_FILE.write_text(json.dumps(canary, indent=2) + "\n")
         log(f"Build {digest[:12]} recorded as canary-tested in {CANARY_FILE.name}")
     log("flash ok")
+
+
+# ─── set-layout ──────────────────────────────────────────────────────────────
+def cmd_set_layout(args) -> None:
+    """Write the unit's LED layout to its config sector (lb_config.h). Touches only that sector, never the firmware."""
+    pyocd = shutil.which("pyocd")
+    if not pyocd:
+        raise Fail("pyocd not found (pip install pyocd, plus the Puya pack for py32f030x8)")
+    if args.layout not in lb_catalog.LAYOUT_BY_NAME:
+        raise Fail(f"unknown layout {args.layout!r}; known: {', '.join(lb_catalog.LAYOUT_BY_NAME)}")
+    record = lb_catalog.config_record(lb_catalog.LAYOUT_BY_NAME[args.layout])
+    if not args.yes:
+        if input(f"Write layout '{args.layout}' to this unit's config sector (0x{lb_catalog.CONFIG_ADDR:08X})? [y/N] "
+                 ).strip().lower() != "y":
+            raise Fail("aborted")
+    if args.wait:
+        poll_until(lambda: with_target(args, lambda target: target.read32(FLASH_BASE), "the chip"), args.wait)
+    BUILD_DIR.mkdir(exist_ok=True)
+    rec = BUILD_DIR / "unit_config.bin"
+    rec.write_bytes(record)
+    probe = ["-u", args.probe] if args.probe else []
+    cmd = [pyocd, "flash", "-t", args.target, "-f", str(args.frequency), *probe, *NO_UNLOCK,
+           "--base-address", f"0x{lb_catalog.CONFIG_ADDR:08x}", str(rec)]
+    log("$ " + " ".join(cmd))
+    if subprocess.run(cmd).returncode:
+        raise Fail("pyocd flash of the config sector failed")
+    words = with_target(args, lambda target: [target.read32(lb_catalog.CONFIG_ADDR + 4 * i) for i in range(4)], "the config")
+    if bytes(b for w in words for b in w.to_bytes(4, "little")) != record:
+        raise Fail(f"read back {[hex(w) for w in words]}, not the record just written")
+    log(f"layout '{args.layout}' is stored in the unit's flash and read back correctly; it takes effect after the next reset")
+    log("(power-cycle or `pyocd reset`; a sync with --layout overrides it in RAM until then)")
 
 
 # ─── dump ────────────────────────────────────────────────────────────────────
@@ -733,6 +767,11 @@ def main() -> int:
     op = sub.add_parser("options", help="read the option bytes and DBGMCU registers (read-only)")
     op.add_argument("--poll", action="store_true", help="keep retrying until the chip answers (a sleeping unit)")
     op.add_argument("--timeout", type=float, default=120.0, metavar="SECONDS", help="with --poll: give up after this long")
+    lp = sub.add_parser("set-layout", help="store the unit's LED layout in its flash config sector (see docs/hardware/revisions.md)")
+    lp.add_argument("layout", metavar="LAYOUT", help="one of: " + ", ".join(lb_catalog.LAYOUT_BY_NAME))
+    lp.add_argument("--yes", action="store_true", help="don't prompt")
+    lp.add_argument("--wait", type=float, nargs="?", const=120.0, default=0.0, metavar="SECONDS",
+                    help="poll for the chip first (a sleeping unit)")
     cp = sub.add_parser("classify", help="say which stock image / LED numbering a saved dump is (no probe needed)")
     cp.add_argument("files", nargs="+", metavar="FILE")
     dp = sub.add_parser("dump", help="read the flash twice, compare, save a backup (and say which LED numbering it is)")
@@ -760,7 +799,8 @@ def main() -> int:
     if args.sketch != Path(args.sketch).name or not (SKETCH_DIR / f"{args.sketch}.ino").is_file():
         ap.error(f"no sketch firmware/{args.sketch}/{args.sketch}.ino")
     try:
-        {"check": cmd_check, "build": cmd_build, "watch": cmd_watch, "options": cmd_options, "dump": cmd_dump, "flash": cmd_flash, "classify": cmd_classify}[args.cmd](args)
+        {"check": cmd_check, "build": cmd_build, "watch": cmd_watch, "options": cmd_options, "dump": cmd_dump, "flash": cmd_flash, "classify": cmd_classify,
+         "set-layout": cmd_set_layout}[args.cmd](args)
     except Fail as e:
         log(f"error: {e}")
         return 1

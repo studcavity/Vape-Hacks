@@ -48,8 +48,10 @@ Known stock images (the sha256 is of the dump with the data page blanked):
 1. Quick read-only connect check (`lb_flash.py options --poll --timeout 20`), reversing the harness if it fails (see [SWD wiring](../tooling/swd-wiring.md)).
 2. `lb_flash.py dump --poll -o backups/NAME.bin`. It prints the layout, the `--layout` to use, and the masked hash. Copy the dump out of the sandbox.
 3. If it says `UNKNOWN` or `AMBIGUOUS`, this is a **new revision**: keep the dump, flash a probe or the show, run `lb_scan`/`lb_sweep` to see which numbering it follows, then add a `Layout` and/or a `KNOWN_IMAGES` row, the firmware table and a line here.
-4. Flash, then sync with `--layout NAME`. The layout lives in RAM with the slot, so a full `sync` after a reset needs it again; `resync` keeps it.
+4. Flash, then **store the layout in the unit**: `lb_flash.py set-layout NAME` (see below), reset the unit, and check that `status` says `layout NAME`. From then on the firmware knows its layout from the first instant (boot spinner, "not synced" blink, low-battery blink all light the right LEDs), and a plain `sync` needs no `--layout`. `sync --layout NAME` still overrides it in RAM until the next reset.
 5. Confirm by eye (the comet should circle the halo cleanly) or with `lb_scan`/`lb_sweep`; record it in [units](../lightning-bugs/units.md).
+
+**The stored layout.** `set-layout` writes a 16-byte record (magic `LBLY`, layout id, its bitwise inverse, 0) to the flash sector at `0x0800E000`, far above the firmware (the tool refuses a firmware image that would reach it). The firmware only reads it. A blank or damaged record means `sketch`, the behaviour before layouts. It exists because a layout that came only from the sync was unknown before the first sync: on 2026-12-19 pink&blue's unsynced blink flashed its *bottom digits* (the `sketch` layout's X logo bytes 16 to 27) until the sync arrived. The stock firmware's own data page (`0xF000`) is not touched. The sector holds stock code remnants from before our flash, which our firmware never uses.
 
 **Reading a dump later:** `lb_flash.py classify backups/NAME.bin` (no probe).
 
@@ -82,7 +84,7 @@ Known stock images (the sha256 is of the dump with the data page blanked):
 | 134 | the right again | `lb_scan` |
 | 135 to 143 | not reported | |
 
-Not yet known: the order of the ring (clockwise as the numbers rise?), where the left and right LEDs sit, and what 133 and 134 are. This is the `pnb` layout's real table. Compared with the `sketch` numbering it is a different panel: the X has 4 strokes (the Pulse X canary has 12), the bolt and droplet are single LEDs at 32 and 49, and the digits are at 0 to 31. Upstream's table for the same image says ring 33 to 45 and centre 46 to 48, so upstream is off by one byte at the ring/X boundary (byte 45) for this unit.
+The ring's bytes run **counterclockwise as they rise** (owner, 2026-12-19; checked by watching the show's comet go round in order), so the `pnb` table lists them 44 down to 33 to make the comet clockwise like the sketch layout's. Not yet known: where the circle starts, where the left and right LEDs sit, and what 133 and 134 are. This is the `pnb` layout's real table. Compared with the `sketch` numbering it is a different panel: the X has 4 strokes (the Pulse X canary has 12), the bolt and droplet are single LEDs at 32 and 49, and the digits are at 0 to 31. Upstream's table for the same image says ring 33 to 45 and centre 46 to 48, so upstream is off by one byte at the ring/X boundary (byte 45) for this unit.
 
 So pink&blue agrees with upstream for the digits, the bolt (32), the droplet (49) and the three centre strokes, and **disagrees for the ring table**. That is neither the `sketch` numbering (where bytes 16 to 27 are the X, and the bolt and droplet are 28/29 and 60/61) nor upstream's `HALO_MAP` as written. Upstream's other tables (outer ring, bars, columns) are probably also off. A byte-by-byte `lb_scan` of pink&blue is the way to get the real table; until then the `pnb` layout's ring in the firmware is known to be partly wrong, 
 

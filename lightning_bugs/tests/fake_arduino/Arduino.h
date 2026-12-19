@@ -40,8 +40,10 @@ struct Sim {
     unsigned long wfiCalls = 0;
     uint32_t vref = 1260;                   // VREFINT counts: 1260 -> supply 3.9 V; 1500 -> 3.28 V (battery low)
     uint32_t pa2 = 1500;                    // slide switch ADC counts (mid band by default)
+    volatile uint32_t config[4] = {};       // the unit's flash config record (lb_config.h)
 };
 inline Sim sim;
+#define LB_CONFIG_PTR (sim.config)
 
 inline void tick() { uwTick = uwTick + 1; if (sim.onWfi) sim.onWfi(); }
 inline void __WFI() { tick(); }

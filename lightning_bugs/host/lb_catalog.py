@@ -76,6 +76,17 @@ LAYOUT_BY_NAME = {l.name: l.id for l in LAYOUTS}
 # Stock images we have seen. Key: sha256 of the dump with the per-unit data page (0xF000 and up) blanked to 0xFF
 # (lb_images.masked_sha256). Value: (layout id, where it was seen).
 DATA_PAGE = 0xF000
+
+# The per-unit config record (lb_config.h): where it lives in flash and what it looks like. The firmware image must end
+# below CONFIG_ADDR (lb_flash.py checks).
+CONFIG_ADDR = 0x0800_E000
+CONFIG_MAGIC = 0x594C424C          # bytes 4C 42 4C 59, "LBLY"
+
+
+def config_record(layout_id: int) -> bytes:
+    """The 16 bytes `lb_flash.py set-layout` writes at CONFIG_ADDR."""
+    import struct
+    return struct.pack("<IIII", CONFIG_MAGIC, layout_id, ~layout_id & 0xFFFFFFFF, 0)
 KNOWN_IMAGES = {
     "c71b0e3dbe9738a7957daed0dfbe5e94abeb299a8b33b1c1df097dd23ba2acaf":
         (1, "upstream's Jam image (the upstream backup_flash.bin; pink&blue)"),

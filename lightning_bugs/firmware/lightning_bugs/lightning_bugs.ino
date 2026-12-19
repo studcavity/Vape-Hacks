@@ -36,6 +36,7 @@
 #include "matrix_map.h"
 #include "pulsex_map.h"
 #include "pnb_map.h"
+#include "lb_config.h"
 #include "sketch_pos.h"
 #include "lb_sync.h"
 #include "lb_show.h"
@@ -328,7 +329,16 @@ static void unsyncedBlink() {
 }
 
 // ─── Setup / loop ────────────────────────────────────────────────────────────
+// The unit's layout is hardware (lb_config.h), so it is in force from the first instant: the boot spinner and the
+// unsynced blink then light the right LEDs. A sync that names --layout overrides it in RAM until the next reset.
+static void applyConfiguredLayout() {
+    uint32_t cfg = (uint32_t)lbConfigLayout() << 24;
+    lbBlock.show_cfg = cfg;
+    lbS.show_cfg = cfg;
+}
+
 void setup() {
+    applyConfiguredLayout();
     pinMode(PA9,  OUTPUT); digitalWrite(PA9,  LOW);
     pinMode(PA12, OUTPUT); digitalWrite(PA12, LOW);
     pinMode(PA15, OUTPUT); ledPower(true);               // LED driver power on for the guard indicator

@@ -1,5 +1,6 @@
 ## 2026-12-19
 
+- A unit's layout is now stored in its own flash config sector (`lb_flash.py set-layout`, firmware reads `lb_config.h` first thing), so the pre-sync blink and boot spinner light the right LEDs; the pnb ring is listed clockwise (its bytes run counterclockwise).
 - pink&blue run with `lb_sweep` (J band): digits, bolt, droplet, centre match upstream; the ring table does not. `lb_scan` flashed to map it byte by byte.
 - Renamed the second layout `jam` -> `pnb` (pink&blue): its identity (repackaged Jam or a third revision) is unknown.
 - Firmware 0.6.0: LED layouts (`sketch`, `pnb`) selected at sync time (`--layout`, `show_cfg` bits 24..31); `lb_flash.py dump` classifies the stock image, `classify FILE` does it offline; registry in `lb_catalog.py`, doc in `hardware/revisions.md`.
