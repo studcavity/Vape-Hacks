@@ -21,6 +21,7 @@ python3 host/lb_sync.py resync --slot 2                                         
 python3 host/lb_sync.py resync                                                    # keeps effect/slot/nslots
 ```
 
+- **For test runs, use `--every 15`** (a show every 15 s) and `--duration 60` (about a minute of sampling instead of ten): `python3 host/lb_sync.py sync --every 15 --duration 60 --effect chaser --slot 0 --nslots 4`. `--every 60` makes you wait up to a minute per look. The short fit is rough (a 60 s rate estimate is still moving); use the default duration and a real cadence for a lasting sync.
 - `--assign` takes a file (one UID per line in slot order, `#` comments) or a comma-separated list, full 32-hex or short UIDs as `status` prints them. It sets `--slot` and `--nslots` from the unit's position and length of the list; combining it with either is refused, as is a unit that is not listed.
 - `--list-assign` (with `--assign`, on `sync` or `resync`) prints the slot order and checks each entry looks like a UID, then exits without needing a probe: `lb_sync.py sync --assign row.txt --list-assign`.
 - Omitted flags keep what the unit has, so the hourly `resync` preserves identity. The RAM block is wiped by a reset, like the grid, so a full `sync` is needed after one (give the flags again).

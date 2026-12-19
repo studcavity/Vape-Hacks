@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lightning Bugs: multi-unit simulator</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b0f14; --panel:#121923; --line:#243040; --text:#d8e2ee; --dim:#8497ad; --accent:#5ab0ff; --ok:#6fdc8c; --warn:#f0b24a; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .app { display: grid; grid-template-columns: 1fr 360px; height: 100%; }
+  .stage { position: relative; min-width: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  canvas.dragging { cursor: grabbing; }
+  .hud { position: absolute; left: 12px; bottom: 10px; color: var(--dim); font-size: 12px; pointer-events: none; text-shadow: 0 1px 2px #000; }
+  aside { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding: 14px 16px 24px; }
+  h1 { font-size: 16px; margin: 0 0 2px; }
+  h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin: 18px 0 8px; }
+  p.sub { margin: 0 0 6px; color: var(--dim); font-size: 12.5px; }
+  label { display: block; color: var(--dim); font-size: 12px; margin: 8px 0 3px; }
+  select, input[type=number], button { background: #0e141c; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: inherit; }
+  select, input[type=number] { width: 100%; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: #17314d; border-color: #2a5b8c; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > * { flex: 1; }
+  .row > button { flex: 0 0 auto; }
+  .readout { font-variant-numeric: tabular-nums; color: var(--dim); font-size: 12px; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { text-align: left; color: var(--dim); font-weight: 500; padding: 2px 3px; }
+  td { padding: 2px 2px; }
+  td input, td select { padding: 2px 4px; font-size: 12px; }
+  td.slot { color: var(--accent); font-weight: 600; width: 22px; }
+  td.btns { white-space: nowrap; text-align: right; }
+  td.btns button { padding: 0 6px; font-size: 12px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .note { font-size: 12px; border-left: 3px solid var(--line); padding: 4px 8px; margin: 8px 0; color: var(--dim); }
+  .note.ok { border-color: var(--ok); } .note.warn { border-color: var(--warn); }
+  .foot { font-size: 11.5px; color: var(--dim); margin-top: 18px; }
+  code { background: #0e141c; padding: 1px 4px; border-radius: 4px; font-size: 12px; }
+  @media (max-width: 860px) { .app { grid-template-columns: 1fr; grid-template-rows: 55% 45%; } aside { border-left: 0; border-top: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="stage">
+    <canvas id="cv"></canvas>
+    <div class="hud" id="hud"></div>
+  </div>
+  <aside>
+    <h1>Lightning Bugs simulator</h1>
+    <p class="sub">Several Pulse X Jam units playing the real show effects, in any arrangement.</p>
+
+    <h2>Show</h2>
+    <label for="effect">Effect</label>
+    <select id="effect"></select>
+    <div class="row" style="margin-top:10px">
+      <button id="play" class="primary" style="min-width:84px">Pause</button>
+      <input id="scrub" type="range" min="0" max="1" value="0" step="1" aria-label="Step in the show">
+    </div>
+    <div class="readout" id="showinfo"></div>
+    <div class="row">
+      <div><label for="speed">Speed</label>
+        <select id="speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></div>
+      <div><label for="gap">Dark gap between shows (s)</label>
+        <input id="gap" type="number" min="0" max="30" step="0.5" value="1.5"></div>
+    </div>
+
+    <h2>Arrangement</h2>
+    <div class="row">
+      <div><label for="count">Units</label><input id="count" type="number" min="1" max="16" value="4"></div>
+      <div><label for="preset">Preset</label>
+        <select id="preset">
+          <option value="row">Row, as the firmware assumes</option>
+          <option value="wide">Row, wide gaps</option>
+          <option value="col">Column</option>
+          <option value="grid">Grid</option>
+          <option value="ring">Ring</option>
+          <option value="flip">Row, every other unit upside down</option>
+        </select></div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button id="apply">Apply preset</button>
+      <button id="add">Add unit</button>
+      <button id="sort">Slots by x</button>
+      <button id="fit">Fit view</button>
+    </div>
+    <div id="layoutnote"></div>
+    <table id="units"><thead><tr><th>slot</th><th>x</th><th>y</th><th>rot</th><th></th></tr></thead><tbody></tbody></table>
+
+    <p class="foot">
+      The firmware gives each unit only a <b>slot</b> and the <b>number of slots</b>. This page does exactly that: every frame comes from
+      <code>lb_effects.js</code>, which mirrors <code>lightning_bugs.ino</code> and is tested frame by frame against it. Where the units
+      actually are does not reach the firmware, so an arrangement that is not a left-to-right row shows what the units would really do,
+      not what you might wish they did.<br><br>
+      LED positions are approximate, read by eye from a hand-drawn sketch (<code>docs/display/pulsex-sketch-layout.md</code>);
+      colours are indicative. Units are drawn about 5.2 halo radii apart in a row, the firmware's <code>WIPE_PITCH</code>.
+      Drag a unit to move it, drag the background to pan, scroll to zoom. Space toggles play.
+    </p>
+  </aside>
+</div>
+
+<script>
+// GENERATED by tools/gen_sim.py: do not edit.
+// Positions are hundredths of a halo-ring radius, origin at the ring centre, v DOWN.
+const LB_DATA = {"u":[-21,-13,-11,-18,-25,-27,-20,-41,4,12,12,5,0,-1,4,-39,-29,-7,-24,-28,-29,-9,35,47,34,29,26,10,-24,-32,28,75,90,98,96,61,33,-21,-72,-89,-13,-7,-6,-11,-17,-19,-13,-31,10,15,16,12,6,6,10,-30,-99,-99,-84,-56,-18,6,-76,-118,-146,-138,-204,-177,-115,-132,-149,-178,-196,-82,-10,-105,6,-132,-122,-164,-201,-174,-172,-183,-158,-204,-181,-181,-150,-160,-129,-134,-210,-136,-82,-124,-81,-96,-107,-112,-137,-164,-188,-157,-200,-213,-149,-137,-89,-152,-121,-54,-3,16,-43,-55,-77,-79,78,178,146,128,139,98,130,189,185,192,226,135,179,169,155,192,224,201,184,237,236,132,104,84,82,171],"v":[-135,-129,-111,-104,-110,-128,-119,-126,-139,-132,-113,-106,-113,-130,-122,-107,-49,-36,-9,40,62,44,52,38,9,-31,-54,-42,-171,-159,-83,-66,-35,-6,43,76,80,84,77,43,102,109,130,137,131,109,121,113,99,108,129,134,129,109,118,134,17,-7,-49,-79,174,178,-145,-144,-156,-114,-147,-134,-92,-77,-75,-93,-91,-98,-152,-58,-165,-15,10,-40,-55,-50,-19,-23,-14,19,33,69,57,41,49,62,66,44,84,103,93,102,118,141,128,101,136,172,167,191,194,198,173,217,218,203,197,184,162,135,149,124,-135,-154,-138,-114,-100,-91,-80,-115,-99,-71,-106,-34,-26,-10,56,-6,-21,15,-47,40,67,84,122,155,185,163],"region":["digit-top","digit-top","digit-top","digit-top","digit-top","digit-top","digit-top","digit-top","digit-top","digit-top","digit-top","digit-top","digit-top","digit-top","digit-top","digit-top","x-logo","x-logo","x-logo","x-logo","x-logo","x-logo","x-logo","x-logo","x-logo","x-logo","x-logo","x-logo","bolt","bolt","halo","halo","halo","halo","halo","halo","halo","halo","halo","halo","digit-bottom","digit-bottom","digit-bottom","digit-bottom","digit-bottom","digit-bottom","digit-bottom","digit-bottom","digit-bottom","digit-bottom","digit-bottom","digit-bottom","digit-bottom","digit-bottom","digit-bottom","digit-bottom","halo","halo","halo","halo","blob","blob","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","bolt","field-left","bolt","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","field-left","blob","blob","field-left","field-left","field-left","field-left","field-right","field-right","field-right","field-right","field-right","field-right","field-right","field-right","field-right","field-right","field-right","field-right","field-right","field-right","field-right","field-right","field-right","field-right","field-right","field-right","field-right","field-right","field-right","field-right","field-right","field-right"],"confidence":["A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","C","C","A","A","A","B","B","B","B","B","B","B","B","B","B","B","B","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","B","B","B","B","B","B","B","B","B","B","B","B","A","A","A","A","A","A","B","A","B","B","A","A","A","B","A","A","A","B","A","B","A","A","C","C","B","C","A","B","A","B","B","A","A","A","B","B","B","B","C","C","A","B","B","B","B","B","B","B","B","B","A","B","B","A","A","A","A","A","A","A","B","A","A","A","A","A","A","A","B","B","B","B","B","B","B","A"],"ring":[30,31,32,33,34,35,36,37,38,39,56,57,58,59],"center":[16,17,18,19,20,21,22,23,24,25,26,27],"breathe":[0,0,0,0,1,1,1,2,2,3,4,5,5,6,7,9,10,11,12,14,15,17,18,20,21,23,25,27,29,31,33,35,37,40,42,44,47,49,52,54,57,59,62,65,67,70,73,76,79,82,85,88,90,93,97,100,103,106,109,112,115,118,121,124,127,131,134,137,140,143,146,149,152,155,158,162,165,167,170,173,176,179,182,185,188,190,193,196,198,201,203,206,208,211,213,215,218,220,222,224,226,228,230,232,234,235,237,238,240,241,243,244,245,246,248,249,250,250,251,252,253,253,254,254,254,255,255,255,255,255,255,255,254,254,254,253,253,252,251,250,250,249,248,246,245,244,243,241,240,238,237,235,234,232,230,228,226,224,222,220,218,215,213,211,208,206,203,201,198,196,193,190,188,185,182,179,176,173,170,167,165,162,158,155,152,149,146,143,140,137,134,131,128,124,121,118,115,112,109,106,103,100,97,93,90,88,85,82,79,76,73,70,67,65,62,59,57,54,52,49,47,44,42,40,37,35,33,31,29,27,25,23,21,20,18,17,15,14,12,11,10,9,7,6,5,5,4,3,2,2,1,1,1,0,0,0],"consts":{"COMET_STEP_MS":50,"COMET_LAPS":9,"CHASER_STEP_MS":25,"CHASER_DWELL":2,"WIPE_STEP_MS":20,"WIPE_SPEED":10,"WIPE_PITCH":520,"WIPE_LEAD":6,"WIPE_TAIL":70}};
+if (typeof module !== "undefined" && module.exports) module.exports = LB_DATA;
+
+</script>
+<script>
+// lb_effects.js — the light show's effects, as pure functions, mirroring firmware/lightning_bugs/lightning_bugs.ino.
+// A frame is a pure function of (effect, k, slot, nslots): the same contract as the firmware's Effect table.
+// Integer arithmetic is kept identical to the C (truncating division, uint8 wrap) so that tests/test_lb_sim.py can
+// compare every frame against the firmware compiled natively. If you change an effect, change both and run the tests.
+// `D` is LB_DATA from lb_data.js (generated by tools/gen_sim.py from the coordinates CSV and the firmware headers).
+(function (root) {
+  "use strict";
+
+  function create(D) {
+    const C = D.consts;
+    const trunc = Math.trunc;
+
+    const uMin = Math.min(...D.u), uMax = Math.max(...D.u);
+
+    const effects = {
+      // Comet: head on ring LED (k mod ring), two dimmer LEDs behind it, the X logo following the breathe table.
+      comet: {
+        id: 0,
+        stepMs: C.COMET_STEP_MS,
+        frames: () => D.ring.length * C.COMET_LAPS,
+        render(f, k) {
+          const n = D.ring.length, i = k % n;
+          const cb = D.breathe[(trunc(i * 256 / n)) & 0xff];
+          for (const b of D.center) f[b] = cb;
+          f[D.ring[i]] = 0xff;
+          f[D.ring[(i + n - 1) % n]] = 0x50;
+          f[D.ring[(i + n - 2) % n]] = 0x18;
+        },
+      },
+      // Chaser: the whole halo (ring and X logo) flashes for CHASER_DWELL steps, one unit after another in slot order.
+      chaser: {
+        id: 1,
+        stepMs: C.CHASER_STEP_MS,
+        frames: (nslots) => (nslots || 1) * C.CHASER_DWELL,
+        render(f, k, slot) {
+          const LEVEL = [0xff, 0x30];
+          const mine = slot * C.CHASER_DWELL;
+          const v = (k >= mine && k < mine + C.CHASER_DWELL) ? LEVEL[k - mine] : 0;
+          if (v) { for (const b of D.ring) f[b] = v; for (const b of D.center) f[b] = v; }
+        },
+      },
+      // Wipe: a bright bar with a fading tail sweeps left to right across the whole row of units.
+      wipe: {
+        id: 2,
+        stepMs: C.WIPE_STEP_MS,
+        frames(nslots) {
+          const n = nslots || 1;
+          const span = (n - 1) * C.WIPE_PITCH + uMax - uMin + C.WIPE_LEAD + C.WIPE_TAIL;
+          return trunc(span / C.WIPE_SPEED) + 1;
+        },
+        render(f, k, slot) {
+          const head = uMin - C.WIPE_LEAD + k * C.WIPE_SPEED;
+          const off = slot * C.WIPE_PITCH;
+          for (let i = 0; i < 144; i++) {
+            const d = head - (D.u[i] + off);
+            f[i] = d < -C.WIPE_LEAD ? 0 : d <= 0 ? 0xff : d < C.WIPE_TAIL ? trunc(255 * (C.WIPE_TAIL - d) / C.WIPE_TAIL) : 0;
+          }
+        },
+      },
+    };
+
+    // The frame (144 brightness values) one unit shows at step k of `name`, in a row of nslots units.
+    function frame(name, k, slot, nslots) {
+      const f = new Uint8Array(144);
+      const e = effects[name];
+      if (e && k >= 0 && k < e.frames(nslots)) e.render(f, k, slot);
+      return f;
+    }
+
+    return { effects, frame, names: Object.keys(effects) };
+  }
+
+  const api = { create };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.LbEffects = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);
+
+</script>
+<script>
+(function () {
+  "use strict";
+  const D = LB_DATA;
+  const E = LbEffects.create(D);
+  const PITCH = D.consts.WIPE_PITCH / 100;                 // the firmware's row spacing, in halo radii
+  const BOX = { u0: Math.min(...D.u) / 100 - 0.32, u1: Math.max(...D.u) / 100 + 0.32,
+                v0: Math.min(...D.v) / 100 - 0.32, v1: Math.max(...D.v) / 100 + 0.32 };
+  const BLUE = new Set(["digit-top", "digit-bottom", "x-logo", "bolt", "blob"]);
+  const $ = (id) => document.getElementById(id);
+
+  const S = { units: [], effect: "wipe", playing: true, speed: 1, gapMs: 1500, t: 0,
+              view: { cx: 0, cy: 0, scale: 40 }, drag: null, last: 0 };
+
+  // ── arrangements ──────────────────────────────────────────────────────────
+  function presetUnits(kind, n) {
+    const us = [];
+    for (let i = 0; i < n; i++) {
+      if (kind === "row")  us.push({ x: i * PITCH, y: 0, rot: 0 });
+      if (kind === "wide") us.push({ x: i * PITCH * 1.35, y: 0, rot: 0 });
+      if (kind === "col")  us.push({ x: 0, y: i * 4.8, rot: 0 });
+      if (kind === "flip") us.push({ x: i * PITCH, y: 0, rot: i % 2 ? 180 : 0 });
+      if (kind === "grid") { const cols = Math.ceil(Math.sqrt(n)); us.push({ x: (i % cols) * PITCH, y: Math.floor(i / cols) * 4.8, rot: 0 }); }
+      if (kind === "ring") { const R = Math.max(3.5, n * PITCH / (2 * Math.PI)); const a = 2 * Math.PI * i / n - Math.PI / 2;
+                             us.push({ x: R * Math.cos(a), y: R * Math.sin(a), rot: 0 }); }
+    }
+    return us;
+  }
+  function setUnits(us) { S.units = us; renderTable(); fitView(); updateShow(); }
+
+  // ── geometry ──────────────────────────────────────────────────────────────
+  function rotate(u, v, deg) {
+    const r = deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+    return [u * c - v * s, u * s + v * c];
+  }
+  function toWorld(unit, ux, vy) { const [a, b] = rotate(ux, vy, unit.rot); return [unit.x + a, unit.y + b]; }
+  function toScreen(wx, wy) { return [cv.clientWidth / 2 + (wx - S.view.cx) * S.view.scale, cv.clientHeight / 2 + (wy - S.view.cy) * S.view.scale]; }
+  function toWorldFromScreen(sx, sy) { return [(sx - cv.clientWidth / 2) / S.view.scale + S.view.cx, (sy - cv.clientHeight / 2) / S.view.scale + S.view.cy]; }
+  function unitAt(wx, wy) {
+    for (let i = S.units.length - 1; i >= 0; i--) {
+      const un = S.units[i];
+      const [lx, ly] = rotate(wx - un.x, wy - un.y, -un.rot);
+      if (lx >= BOX.u0 && lx <= BOX.u1 && ly >= BOX.v0 && ly <= BOX.v1) return i;
+    }
+    return -1;
+  }
+  function fitView() {
+    if (!S.units.length) return;
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const un of S.units) for (const [a, b] of [[BOX.u0, BOX.v0], [BOX.u1, BOX.v0], [BOX.u0, BOX.v1], [BOX.u1, BOX.v1]]) {
+      const [wx, wy] = toWorld(un, a, b); x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); y0 = Math.min(y0, wy); y1 = Math.max(y1, wy);
+    }
+    S.view.cx = (x0 + x1) / 2; S.view.cy = (y0 + y1) / 2;
+    S.view.scale = Math.max(4, Math.min(cv.clientWidth / (x1 - x0 + 1), cv.clientHeight / (y1 - y0 + 1)) * 0.94);
+  }
+
+  // ── timeline ──────────────────────────────────────────────────────────────
+  function timeline() {
+    const e = E.effects[S.effect], n = S.units.length || 1;
+    const frames = e.frames(n), showMs = frames * e.stepMs;
+    return { e, n, frames, showMs, cycleMs: showMs + S.gapMs };
+  }
+  function updateShow() {
+    const tl = timeline();
+    $("scrub").max = String(Math.max(0, tl.frames - 1));
+    $("showinfo").textContent = `${S.effect}: ${tl.frames} frames × ${tl.e.stepMs} ms = ${(tl.showMs / 1000).toFixed(2)} s, ` +
+      `${S.units.length} unit${S.units.length === 1 ? "" : "s"} (slots 0 to ${S.units.length - 1})`;
+    S.t = S.t % tl.cycleMs;
+    layoutNote();
+  }
+  function layoutNote() {
+    const el = $("layoutnote");
+    const n = S.units.length;
+    const isRow = S.units.every((un, i) => un.rot % 360 === 0 && Math.abs(un.y) < 0.15 && Math.abs(un.x - i * PITCH) < 0.3);
+    let html = "";
+    if (S.effect === "wipe") {
+      html = isRow
+        ? `<div class="note ok">Slots run left to right at about the firmware's pitch, so the wipe crosses the row as one bar.</div>`
+        : `<div class="note warn">Not a left-to-right row at ${PITCH.toFixed(1)} radii. The firmware only knows slot numbers, so each unit still draws the bar as if it sat at <code>slot × ${PITCH.toFixed(1)}</code> to the right of slot 0, along its own left-to-right axis. That is what you see here.</div>`;
+    } else if (S.effect === "chaser" && n > 1) {
+      html = `<div class="note">The chaser follows slot order only; position does not matter.</div>`;
+    }
+    el.innerHTML = html;
+  }
+
+  // ── drawing ───────────────────────────────────────────────────────────────
+  const cv = $("cv"), ctx = cv.getContext("2d");
+  function resize() {
+    const r = window.devicePixelRatio || 1;
+    cv.width = Math.max(1, Math.round(cv.clientWidth * r)); cv.height = Math.max(1, Math.round(cv.clientHeight * r));
+    ctx.setTransform(r, 0, 0, r, 0, 0);
+  }
+  function currentFrames() {
+    const tl = timeline();
+    const k = S.t < tl.showMs ? Math.floor(S.t / tl.e.stepMs) : -1;
+    return { tl, k, frames: S.units.map((_, slot) => E.frame(S.effect, k, slot, tl.n)) };
+  }
+  function draw() {
+    const W = cv.clientWidth, H = cv.clientHeight;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#0b0f14"; ctx.fillRect(0, 0, W, H);
+    const { tl, k, frames } = currentFrames();
+    const sc = S.view.scale;
+    ctx.lineJoin = "round";
+    S.units.forEach((un, slot) => {
+      // bezel
+      const corners = [[BOX.u0, BOX.v0], [BOX.u1, BOX.v0], [BOX.u1, BOX.v1], [BOX.u0, BOX.v1]].map(([a, b]) => toScreen(...toWorld(un, a, b)));
+      ctx.beginPath(); corners.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath();
+      ctx.fillStyle = "#0e151e"; ctx.fill(); ctx.strokeStyle = slot === S.drag?.unit ? "#5ab0ff" : "#243040"; ctx.lineWidth = 1.2; ctx.stroke();
+      // slot label at the unit's own top-left, so rotated units show which way is up
+      const [lx, ly] = toScreen(...toWorld(un, BOX.u0 + 0.12, BOX.v0 + 0.12));
+      ctx.fillStyle = "#5ab0ff"; ctx.font = `600 ${Math.max(10, Math.min(16, sc * 0.28))}px system-ui, sans-serif`;
+      ctx.textBaseline = "top"; ctx.textAlign = "left"; ctx.fillText(String(slot), lx + 2, ly + 2);
+      // LEDs
+      const f = frames[slot];
+      const r0 = Math.max(1.1, sc * 0.045);
+      for (let i = 0; i < 144; i++) {
+        const [x, y] = toScreen(...toWorld(un, D.u[i] / 100, D.v[i] / 100));
+        const blue = BLUE.has(D.region[i]);
+        const v = f[i];
+        if (v === 0) { ctx.fillStyle = blue ? "rgba(90,150,230,.16)" : "rgba(110,200,120,.13)"; ctx.beginPath(); ctx.arc(x, y, r0 * 0.8, 0, 6.2832); ctx.fill(); continue; }
+        const a = Math.pow(v / 255, 0.75);
+        const rgb = blue ? "90,170,255" : "130,255,110";
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r0 * 4.2);
+        g.addColorStop(0, `rgba(${rgb},${(0.85 * a).toFixed(3)})`); g.addColorStop(1, `rgba(${rgb},0)`);
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r0 * 4.2, 0, 6.2832); ctx.fill();
+        ctx.fillStyle = `rgba(${blue ? "200,230,255" : "225,255,215"},${a.toFixed(3)})`; ctx.beginPath(); ctx.arc(x, y, r0 * 1.15, 0, 6.2832); ctx.fill();
+      }
+    });
+    $("hud").textContent = k >= 0 ? `step ${k + 1} / ${tl.frames}   t = ${(S.t / 1000).toFixed(2)} s` : `dark: next show in ${((tl.cycleMs - S.t) / 1000).toFixed(1)} s`;
+    if (document.activeElement !== $("scrub")) $("scrub").value = String(Math.max(0, k));
+  }
+
+  function tick(now) {
+    const dt = S.last ? Math.min(100, now - S.last) : 0;
+    S.last = now;
+    if (S.playing) { const tl = timeline(); S.t = (S.t + dt * S.speed) % tl.cycleMs; }
+    draw();
+    requestAnimationFrame(tick);
+  }
+
+  // ── unit table ────────────────────────────────────────────────────────────
+  function renderTable() {
+    const tb = document.querySelector("#units tbody");
+    tb.innerHTML = "";
+    S.units.forEach((un, i) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td class="slot">${i}</td>
+        <td><input type="number" step="0.1" value="${un.x.toFixed(2)}" data-k="x" data-i="${i}"></td>
+        <td><input type="number" step="0.1" value="${un.y.toFixed(2)}" data-k="y" data-i="${i}"></td>
+        <td><select data-k="rot" data-i="${i}">${[0, 90, 180, 270].map((r) => `<option ${r === un.rot ? "selected" : ""}>${r}</option>`).join("")}</select></td>
+        <td class="btns"><button data-a="up" data-i="${i}" title="Lower slot">↑</button><button data-a="down" data-i="${i}" title="Higher slot">↓</button><button data-a="del" data-i="${i}" title="Remove">×</button></td>`;
+      tb.appendChild(tr);
+    });
+  }
+  function refreshTableValues() {
+    document.querySelectorAll("#units input[data-k]").forEach((inp) => { const un = S.units[+inp.dataset.i]; if (un && document.activeElement !== inp) inp.value = un[inp.dataset.k].toFixed(2); });
+  }
+  $("units").addEventListener("input", (e) => {
+    const t = e.target, i = +t.dataset.i, k = t.dataset.k;
+    if (k && S.units[i]) { S.units[i][k] = parseFloat(t.value) || 0; layoutNote(); }
+  });
+  $("units").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const i = +b.dataset.i, a = b.dataset.a;
+    if (a === "del" && S.units.length > 1) S.units.splice(i, 1);
+    else if (a === "up" && i > 0) [S.units[i - 1], S.units[i]] = [S.units[i], S.units[i - 1]];
+    else if (a === "down" && i < S.units.length - 1) [S.units[i + 1], S.units[i]] = [S.units[i], S.units[i + 1]];
+    else return;
+    renderTable(); updateShow();
+  });
+
+  // ── controls ──────────────────────────────────────────────────────────────
+  for (const n of E.names) { const o = document.createElement("option"); o.value = n; o.textContent = n; $("effect").appendChild(o); }
+  $("effect").value = S.effect;
+  $("effect").addEventListener("change", () => { S.effect = $("effect").value; S.t = 0; updateShow(); });
+  $("play").addEventListener("click", () => { S.playing = !S.playing; $("play").textContent = S.playing ? "Pause" : "Play"; });
+  $("speed").addEventListener("change", () => { S.speed = parseFloat($("speed").value); });
+  $("gap").addEventListener("input", () => { S.gapMs = Math.max(0, parseFloat($("gap").value) || 0) * 1000; updateShow(); });
+  $("scrub").addEventListener("input", () => {
+    S.playing = false; $("play").textContent = "Play";
+    S.t = (parseInt($("scrub").value, 10) + 0.5) * timeline().e.stepMs;
+  });
+  $("apply").addEventListener("click", () => setUnits(presetUnits($("preset").value, Math.max(1, Math.min(16, parseInt($("count").value, 10) || 1)))));
+  $("add").addEventListener("click", () => {
+    const last = S.units[S.units.length - 1] || { x: -PITCH, y: 0, rot: 0 };
+    if (S.units.length < 16) S.units.push({ x: last.x + PITCH, y: last.y, rot: last.rot });
+    renderTable(); updateShow();
+  });
+  $("sort").addEventListener("click", () => { S.units.sort((a, b) => a.x - b.x); renderTable(); updateShow(); });
+  $("fit").addEventListener("click", fitView);
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space" && !/INPUT|SELECT|TEXTAREA|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); $("play").click(); }
+  });
+
+  // ── pointer: drag a unit, pan, zoom ───────────────────────────────────────
+  cv.addEventListener("pointerdown", (e) => {
+    const r = cv.getBoundingClientRect(), [wx, wy] = toWorldFromScreen(e.clientX - r.left, e.clientY - r.top);
+    const i = unitAt(wx, wy);
+    S.drag = i >= 0 ? { unit: i, dx: wx - S.units[i].x, dy: wy - S.units[i].y } : { pan: true, sx: e.clientX, sy: e.clientY, cx: S.view.cx, cy: S.view.cy };
+    cv.classList.add("dragging"); cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener("pointermove", (e) => {
+    if (!S.drag) return;
+    if (S.drag.pan) { S.view.cx = S.drag.cx - (e.clientX - S.drag.sx) / S.view.scale; S.view.cy = S.drag.cy - (e.clientY - S.drag.sy) / S.view.scale; return; }
+    const r = cv.getBoundingClientRect(), [wx, wy] = toWorldFromScreen(e.clientX - r.left, e.clientY - r.top);
+    const un = S.units[S.drag.unit]; un.x = wx - S.drag.dx; un.y = wy - S.drag.dy;
+    refreshTableValues(); layoutNote();
+  });
+  const endDrag = (e) => { S.drag = null; cv.classList.remove("dragging"); try { cv.releasePointerCapture(e.pointerId); } catch (_) {} };
+  cv.addEventListener("pointerup", endDrag); cv.addEventListener("pointercancel", endDrag);
+  cv.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const r = cv.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top;
+    const [wx, wy] = toWorldFromScreen(sx, sy);
+    S.view.scale = Math.max(4, Math.min(400, S.view.scale * Math.exp(-e.deltaY * 0.0015)));
+    S.view.cx = wx - (sx - cv.clientWidth / 2) / S.view.scale; S.view.cy = wy - (sy - cv.clientHeight / 2) / S.view.scale;
+  }, { passive: false });
+  new ResizeObserver(resize).observe(cv);
+
+  // ── start ─────────────────────────────────────────────────────────────────
+  resize();
+  setUnits(presetUnits("row", 4));
+  window.LbSim = { state: S, frame: E.frame, effects: E.effects };      // for the tests and the curious
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

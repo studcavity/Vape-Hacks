@@ -53,7 +53,7 @@ def test_docs_table_matches_the_registry():
 
 
 @pytest.mark.skipif(CXX is None, reason="no C++ compiler")
-@pytest.mark.parametrize("sketch, version", [("lightning_bugs", (0, 4, 1)), ("lb_scan", (0, 1, 0)), ("lb_sweep", (0, 1, 0))])
+@pytest.mark.parametrize("sketch, version", [("lightning_bugs", (0, 5, 0)), ("lb_scan", (0, 1, 0)), ("lb_sweep", (0, 1, 0))])
 def test_each_sketch_builds_its_id_and_its_own_version_into_the_header(tmp_path, sketch, version):
     exe = tmp_path / "ident"
     ino = FW / sketch / f"{sketch}.ino"

@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lightning Bugs: multi-unit simulator</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b0f14; --panel:#121923; --line:#243040; --text:#d8e2ee; --dim:#8497ad; --accent:#5ab0ff; --ok:#6fdc8c; --warn:#f0b24a; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .app { display: grid; grid-template-columns: 1fr 360px; height: 100%; }
+  .stage { position: relative; min-width: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  canvas.dragging { cursor: grabbing; }
+  .hud { position: absolute; left: 12px; bottom: 10px; color: var(--dim); font-size: 12px; pointer-events: none; text-shadow: 0 1px 2px #000; }
+  aside { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding: 14px 16px 24px; }
+  h1 { font-size: 16px; margin: 0 0 2px; }
+  h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin: 18px 0 8px; }
+  p.sub { margin: 0 0 6px; color: var(--dim); font-size: 12.5px; }
+  label { display: block; color: var(--dim); font-size: 12px; margin: 8px 0 3px; }
+  select, input[type=number], button { background: #0e141c; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: inherit; }
+  select, input[type=number] { width: 100%; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: #17314d; border-color: #2a5b8c; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > * { flex: 1; }
+  .row > button { flex: 0 0 auto; }
+  .readout { font-variant-numeric: tabular-nums; color: var(--dim); font-size: 12px; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { text-align: left; color: var(--dim); font-weight: 500; padding: 2px 3px; }
+  td { padding: 2px 2px; }
+  td input, td select { padding: 2px 4px; font-size: 12px; }
+  td.slot { color: var(--accent); font-weight: 600; width: 22px; }
+  td.btns { white-space: nowrap; text-align: right; }
+  td.btns button { padding: 0 6px; font-size: 12px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .note { font-size: 12px; border-left: 3px solid var(--line); padding: 4px 8px; margin: 8px 0; color: var(--dim); }
+  .note.ok { border-color: var(--ok); } .note.warn { border-color: var(--warn); }
+  .foot { font-size: 11.5px; color: var(--dim); margin-top: 18px; }
+  code { background: #0e141c; padding: 1px 4px; border-radius: 4px; font-size: 12px; }
+  @media (max-width: 860px) { .app { grid-template-columns: 1fr; grid-template-rows: 55% 45%; } aside { border-left: 0; border-top: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="stage">
+    <canvas id="cv"></canvas>
+    <div class="hud" id="hud"></div>
+  </div>
+  <aside>
+    <h1>Lightning Bugs simulator</h1>
+    <p class="sub">Several Pulse X Jam units playing the real show effects, in any arrangement.</p>
+
+    <h2>Show</h2>
+    <label for="effect">Effect</label>
+    <select id="effect"></select>
+    <div class="row" style="margin-top:10px">
+      <button id="play" class="primary" style="min-width:84px">Pause</button>
+      <input id="scrub" type="range" min="0" max="1" value="0" step="1" aria-label="Step in the show">
+    </div>
+    <div class="readout" id="showinfo"></div>
+    <div class="row">
+      <div><label for="speed">Speed</label>
+        <select id="speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></div>
+      <div><label for="gap">Dark gap between shows (s)</label>
+        <input id="gap" type="number" min="0" max="30" step="0.5" value="1.5"></div>
+    </div>
+
+    <h2>Arrangement</h2>
+    <div class="row">
+      <div><label for="count">Units</label><input id="count" type="number" min="1" max="16" value="4"></div>
+      <div><label for="preset">Preset</label>
+        <select id="preset">
+          <option value="row">Row, as the firmware assumes</option>
+          <option value="wide">Row, wide gaps</option>
+          <option value="col">Column</option>
+          <option value="grid">Grid</option>
+          <option value="ring">Ring</option>
+          <option value="flip">Row, every other unit upside down</option>
+        </select></div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button id="apply">Apply preset</button>
+      <button id="add">Add unit</button>
+      <button id="sort">Slots by x</button>
+      <button id="fit">Fit view</button>
+    </div>
+    <div id="layoutnote"></div>
+    <table id="units"><thead><tr><th>slot</th><th>x</th><th>y</th><th>rot</th><th></th></tr></thead><tbody></tbody></table>
+
+    <p class="foot">
+      The firmware gives each unit only a <b>slot</b> and the <b>number of slots</b>. This page does exactly that: every frame comes from
+      <code>lb_effects.js</code>, which mirrors <code>lightning_bugs.ino</code> and is tested frame by frame against it. Where the units
+      actually are does not reach the firmware, so an arrangement that is not a left-to-right row shows what the units would really do,
+      not what you might wish they did.<br><br>
+      LED positions are approximate, read by eye from a hand-drawn sketch (<code>docs/display/pulsex-sketch-layout.md</code>);
+      colours are indicative. Units are drawn about 5.2 halo radii apart in a row, the firmware's <code>WIPE_PITCH</code>.
+      Drag a unit to move it, drag the background to pan, scroll to zoom. Space toggles play.
+    </p>
+  </aside>
+</div>
+
+<script>
+/*__LB_DATA__*/
+</script>
+<script>
+/*__LB_EFFECTS__*/
+</script>
+<script>
+(function () {
+  "use strict";
+  const D = LB_DATA;
+  const E = LbEffects.create(D);
+  const PITCH = D.consts.WIPE_PITCH / 100;                 // the firmware's row spacing, in halo radii
+  const BOX = { u0: Math.min(...D.u) / 100 - 0.32, u1: Math.max(...D.u) / 100 + 0.32,
+                v0: Math.min(...D.v) / 100 - 0.32, v1: Math.max(...D.v) / 100 + 0.32 };
+  const BLUE = new Set(["digit-top", "digit-bottom", "x-logo", "bolt", "blob"]);
+  const $ = (id) => document.getElementById(id);
+
+  const S = { units: [], effect: "wipe", playing: true, speed: 1, gapMs: 1500, t: 0,
+              view: { cx: 0, cy: 0, scale: 40 }, drag: null, last: 0 };
+
+  // ── arrangements ──────────────────────────────────────────────────────────
+  function presetUnits(kind, n) {
+    const us = [];
+    for (let i = 0; i < n; i++) {
+      if (kind === "row")  us.push({ x: i * PITCH, y: 0, rot: 0 });
+      if (kind === "wide") us.push({ x: i * PITCH * 1.35, y: 0, rot: 0 });
+      if (kind === "col")  us.push({ x: 0, y: i * 4.8, rot: 0 });
+      if (kind === "flip") us.push({ x: i * PITCH, y: 0, rot: i % 2 ? 180 : 0 });
+      if (kind === "grid") { const cols = Math.ceil(Math.sqrt(n)); us.push({ x: (i % cols) * PITCH, y: Math.floor(i / cols) * 4.8, rot: 0 }); }
+      if (kind === "ring") { const R = Math.max(3.5, n * PITCH / (2 * Math.PI)); const a = 2 * Math.PI * i / n - Math.PI / 2;
+                             us.push({ x: R * Math.cos(a), y: R * Math.sin(a), rot: 0 }); }
+    }
+    return us;
+  }
+  function setUnits(us) { S.units = us; renderTable(); fitView(); updateShow(); }
+
+  // ── geometry ──────────────────────────────────────────────────────────────
+  function rotate(u, v, deg) {
+    const r = deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+    return [u * c - v * s, u * s + v * c];
+  }
+  function toWorld(unit, ux, vy) { const [a, b] = rotate(ux, vy, unit.rot); return [unit.x + a, unit.y + b]; }
+  function toScreen(wx, wy) { return [cv.clientWidth / 2 + (wx - S.view.cx) * S.view.scale, cv.clientHeight / 2 + (wy - S.view.cy) * S.view.scale]; }
+  function toWorldFromScreen(sx, sy) { return [(sx - cv.clientWidth / 2) / S.view.scale + S.view.cx, (sy - cv.clientHeight / 2) / S.view.scale + S.view.cy]; }
+  function unitAt(wx, wy) {
+    for (let i = S.units.length - 1; i >= 0; i--) {
+      const un = S.units[i];
+      const [lx, ly] = rotate(wx - un.x, wy - un.y, -un.rot);
+      if (lx >= BOX.u0 && lx <= BOX.u1 && ly >= BOX.v0 && ly <= BOX.v1) return i;
+    }
+    return -1;
+  }
+  function fitView() {
+    if (!S.units.length) return;
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const un of S.units) for (const [a, b] of [[BOX.u0, BOX.v0], [BOX.u1, BOX.v0], [BOX.u0, BOX.v1], [BOX.u1, BOX.v1]]) {
+      const [wx, wy] = toWorld(un, a, b); x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); y0 = Math.min(y0, wy); y1 = Math.max(y1, wy);
+    }
+    S.view.cx = (x0 + x1) / 2; S.view.cy = (y0 + y1) / 2;
+    S.view.scale = Math.max(4, Math.min(cv.clientWidth / (x1 - x0 + 1), cv.clientHeight / (y1 - y0 + 1)) * 0.94);
+  }
+
+  // ── timeline ──────────────────────────────────────────────────────────────
+  function timeline() {
+    const e = E.effects[S.effect], n = S.units.length || 1;
+    const frames = e.frames(n), showMs = frames * e.stepMs;
+    return { e, n, frames, showMs, cycleMs: showMs + S.gapMs };
+  }
+  function updateShow() {
+    const tl = timeline();
+    $("scrub").max = String(Math.max(0, tl.frames - 1));
+    $("showinfo").textContent = `${S.effect}: ${tl.frames} frames × ${tl.e.stepMs} ms = ${(tl.showMs / 1000).toFixed(2)} s, ` +
+      `${S.units.length} unit${S.units.length === 1 ? "" : "s"} (slots 0 to ${S.units.length - 1})`;
+    S.t = S.t % tl.cycleMs;
+    layoutNote();
+  }
+  function layoutNote() {
+    const el = $("layoutnote");
+    const n = S.units.length;
+    const isRow = S.units.every((un, i) => un.rot % 360 === 0 && Math.abs(un.y) < 0.15 && Math.abs(un.x - i * PITCH) < 0.3);
+    let html = "";
+    if (S.effect === "wipe") {
+      html = isRow
+        ? `<div class="note ok">Slots run left to right at about the firmware's pitch, so the wipe crosses the row as one bar.</div>`
+        : `<div class="note warn">Not a left-to-right row at ${PITCH.toFixed(1)} radii. The firmware only knows slot numbers, so each unit still draws the bar as if it sat at <code>slot × ${PITCH.toFixed(1)}</code> to the right of slot 0, along its own left-to-right axis. That is what you see here.</div>`;
+    } else if (S.effect === "chaser" && n > 1) {
+      html = `<div class="note">The chaser follows slot order only; position does not matter.</div>`;
+    }
+    el.innerHTML = html;
+  }
+
+  // ── drawing ───────────────────────────────────────────────────────────────
+  const cv = $("cv"), ctx = cv.getContext("2d");
+  function resize() {
+    const r = window.devicePixelRatio || 1;
+    cv.width = Math.max(1, Math.round(cv.clientWidth * r)); cv.height = Math.max(1, Math.round(cv.clientHeight * r));
+    ctx.setTransform(r, 0, 0, r, 0, 0);
+  }
+  function currentFrames() {
+    const tl = timeline();
+    const k = S.t < tl.showMs ? Math.floor(S.t / tl.e.stepMs) : -1;
+    return { tl, k, frames: S.units.map((_, slot) => E.frame(S.effect, k, slot, tl.n)) };
+  }
+  function draw() {
+    const W = cv.clientWidth, H = cv.clientHeight;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#0b0f14"; ctx.fillRect(0, 0, W, H);
+    const { tl, k, frames } = currentFrames();
+    const sc = S.view.scale;
+    ctx.lineJoin = "round";
+    S.units.forEach((un, slot) => {
+      // bezel
+      const corners = [[BOX.u0, BOX.v0], [BOX.u1, BOX.v0], [BOX.u1, BOX.v1], [BOX.u0, BOX.v1]].map(([a, b]) => toScreen(...toWorld(un, a, b)));
+      ctx.beginPath(); corners.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath();
+      ctx.fillStyle = "#0e151e"; ctx.fill(); ctx.strokeStyle = slot === S.drag?.unit ? "#5ab0ff" : "#243040"; ctx.lineWidth = 1.2; ctx.stroke();
+      // slot label at the unit's own top-left, so rotated units show which way is up
+      const [lx, ly] = toScreen(...toWorld(un, BOX.u0 + 0.12, BOX.v0 + 0.12));
+      ctx.fillStyle = "#5ab0ff"; ctx.font = `600 ${Math.max(10, Math.min(16, sc * 0.28))}px system-ui, sans-serif`;
+      ctx.textBaseline = "top"; ctx.textAlign = "left"; ctx.fillText(String(slot), lx + 2, ly + 2);
+      // LEDs
+      const f = frames[slot];
+      const r0 = Math.max(1.1, sc * 0.045);
+      for (let i = 0; i < 144; i++) {
+        const [x, y] = toScreen(...toWorld(un, D.u[i] / 100, D.v[i] / 100));
+        const blue = BLUE.has(D.region[i]);
+        const v = f[i];
+        if (v === 0) { ctx.fillStyle = blue ? "rgba(90,150,230,.16)" : "rgba(110,200,120,.13)"; ctx.beginPath(); ctx.arc(x, y, r0 * 0.8, 0, 6.2832); ctx.fill(); continue; }
+        const a = Math.pow(v / 255, 0.75);
+        const rgb = blue ? "90,170,255" : "130,255,110";
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r0 * 4.2);
+        g.addColorStop(0, `rgba(${rgb},${(0.85 * a).toFixed(3)})`); g.addColorStop(1, `rgba(${rgb},0)`);
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r0 * 4.2, 0, 6.2832); ctx.fill();
+        ctx.fillStyle = `rgba(${blue ? "200,230,255" : "225,255,215"},${a.toFixed(3)})`; ctx.beginPath(); ctx.arc(x, y, r0 * 1.15, 0, 6.2832); ctx.fill();
+      }
+    });
+    $("hud").textContent = k >= 0 ? `step ${k + 1} / ${tl.frames}   t = ${(S.t / 1000).toFixed(2)} s` : `dark: next show in ${((tl.cycleMs - S.t) / 1000).toFixed(1)} s`;
+    if (document.activeElement !== $("scrub")) $("scrub").value = String(Math.max(0, k));
+  }
+
+  function tick(now) {
+    const dt = S.last ? Math.min(100, now - S.last) : 0;
+    S.last = now;
+    if (S.playing) { const tl = timeline(); S.t = (S.t + dt * S.speed) % tl.cycleMs; }
+    draw();
+    requestAnimationFrame(tick);
+  }
+
+  // ── unit table ────────────────────────────────────────────────────────────
+  function renderTable() {
+    const tb = document.querySelector("#units tbody");
+    tb.innerHTML = "";
+    S.units.forEach((un, i) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td class="slot">${i}</td>
+        <td><input type="number" step="0.1" value="${un.x.toFixed(2)}" data-k="x" data-i="${i}"></td>
+        <td><input type="number" step="0.1" value="${un.y.toFixed(2)}" data-k="y" data-i="${i}"></td>
+        <td><select data-k="rot" data-i="${i}">${[0, 90, 180, 270].map((r) => `<option ${r === un.rot ? "selected" : ""}>${r}</option>`).join("")}</select></td>
+        <td class="btns"><button data-a="up" data-i="${i}" title="Lower slot">↑</button><button data-a="down" data-i="${i}" title="Higher slot">↓</button><button data-a="del" data-i="${i}" title="Remove">×</button></td>`;
+      tb.appendChild(tr);
+    });
+  }
+  function refreshTableValues() {
+    document.querySelectorAll("#units input[data-k]").forEach((inp) => { const un = S.units[+inp.dataset.i]; if (un && document.activeElement !== inp) inp.value = un[inp.dataset.k].toFixed(2); });
+  }
+  $("units").addEventListener("input", (e) => {
+    const t = e.target, i = +t.dataset.i, k = t.dataset.k;
+    if (k && S.units[i]) { S.units[i][k] = parseFloat(t.value) || 0; layoutNote(); }
+  });
+  $("units").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const i = +b.dataset.i, a = b.dataset.a;
+    if (a === "del" && S.units.length > 1) S.units.splice(i, 1);
+    else if (a === "up" && i > 0) [S.units[i - 1], S.units[i]] = [S.units[i], S.units[i - 1]];
+    else if (a === "down" && i < S.units.length - 1) [S.units[i + 1], S.units[i]] = [S.units[i], S.units[i + 1]];
+    else return;
+    renderTable(); updateShow();
+  });
+
+  // ── controls ──────────────────────────────────────────────────────────────
+  for (const n of E.names) { const o = document.createElement("option"); o.value = n; o.textContent = n; $("effect").appendChild(o); }
+  $("effect").value = S.effect;
+  $("effect").addEventListener("change", () => { S.effect = $("effect").value; S.t = 0; updateShow(); });
+  $("play").addEventListener("click", () => { S.playing = !S.playing; $("play").textContent = S.playing ? "Pause" : "Play"; });
+  $("speed").addEventListener("change", () => { S.speed = parseFloat($("speed").value); });
+  $("gap").addEventListener("input", () => { S.gapMs = Math.max(0, parseFloat($("gap").value) || 0) * 1000; updateShow(); });
+  $("scrub").addEventListener("input", () => {
+    S.playing = false; $("play").textContent = "Play";
+    S.t = (parseInt($("scrub").value, 10) + 0.5) * timeline().e.stepMs;
+  });
+  $("apply").addEventListener("click", () => setUnits(presetUnits($("preset").value, Math.max(1, Math.min(16, parseInt($("count").value, 10) || 1)))));
+  $("add").addEventListener("click", () => {
+    const last = S.units[S.units.length - 1] || { x: -PITCH, y: 0, rot: 0 };
+    if (S.units.length < 16) S.units.push({ x: last.x + PITCH, y: last.y, rot: last.rot });
+    renderTable(); updateShow();
+  });
+  $("sort").addEventListener("click", () => { S.units.sort((a, b) => a.x - b.x); renderTable(); updateShow(); });
+  $("fit").addEventListener("click", fitView);
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space" && !/INPUT|SELECT|TEXTAREA|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); $("play").click(); }
+  });
+
+  // ── pointer: drag a unit, pan, zoom ───────────────────────────────────────
+  cv.addEventListener("pointerdown", (e) => {
+    const r = cv.getBoundingClientRect(), [wx, wy] = toWorldFromScreen(e.clientX - r.left, e.clientY - r.top);
+    const i = unitAt(wx, wy);
+    S.drag = i >= 0 ? { unit: i, dx: wx - S.units[i].x, dy: wy - S.units[i].y } : { pan: true, sx: e.clientX, sy: e.clientY, cx: S.view.cx, cy: S.view.cy };
+    cv.classList.add("dragging"); cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener("pointermove", (e) => {
+    if (!S.drag) return;
+    if (S.drag.pan) { S.view.cx = S.drag.cx - (e.clientX - S.drag.sx) / S.view.scale; S.view.cy = S.drag.cy - (e.clientY - S.drag.sy) / S.view.scale; return; }
+    const r = cv.getBoundingClientRect(), [wx, wy] = toWorldFromScreen(e.clientX - r.left, e.clientY - r.top);
+    const un = S.units[S.drag.unit]; un.x = wx - S.drag.dx; un.y = wy - S.drag.dy;
+    refreshTableValues(); layoutNote();
+  });
+  const endDrag = (e) => { S.drag = null; cv.classList.remove("dragging"); try { cv.releasePointerCapture(e.pointerId); } catch (_) {} };
+  cv.addEventListener("pointerup", endDrag); cv.addEventListener("pointercancel", endDrag);
+  cv.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const r = cv.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top;
+    const [wx, wy] = toWorldFromScreen(sx, sy);
+    S.view.scale = Math.max(4, Math.min(400, S.view.scale * Math.exp(-e.deltaY * 0.0015)));
+    S.view.cx = wx - (sx - cv.clientWidth / 2) / S.view.scale; S.view.cy = wy - (sy - cv.clientHeight / 2) / S.view.scale;
+  }, { passive: false });
+  new ResizeObserver(resize).observe(cv);
+
+  // ── start ─────────────────────────────────────────────────────────────────
+  resize();
+  setUnits(presetUnits("row", 4));
+  window.LbSim = { state: S, frame: E.frame, effects: E.effects };      // for the tests and the curious
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

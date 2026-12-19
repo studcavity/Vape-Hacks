@@ -19,8 +19,8 @@ static_assert(LB_SKETCH_ID >= 0 && LB_SKETCH_ID <= 255, "LB_SKETCH_ID is one byt
 
 #ifndef LB_FW_MAJOR
 #define LB_FW_MAJOR 0
-#define LB_FW_MINOR 4
-#define LB_FW_PATCH 1          // 0.4.1: LED tables from the verified numbering (pulsex_map.h); comet is 6.3 s
+#define LB_FW_MINOR 5          // 0.5.0: wipe effect (0.4.1: LED tables from the verified numbering, comet 6.3 s)
+#define LB_FW_PATCH 0
 #endif
 #define LB_FW_VERSION ((uint32_t)((LB_FW_MAJOR << 16) | (LB_FW_MINOR << 8) | LB_FW_PATCH))
 

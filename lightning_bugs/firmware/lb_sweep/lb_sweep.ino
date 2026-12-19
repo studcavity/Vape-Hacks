@@ -43,7 +43,7 @@
 #define LB_FW_MINOR 1
 #define LB_FW_PATCH 0
 #include "../lb_probe_common/lb_probe_common.h"
-#include "sketch_pos.h"
+#include "../lightning_bugs/sketch_pos.h"
 
 #define STEP_MS      40
 #define MARK_MS      1500       // 3 x (150 on, 150 off), then dark to 1500

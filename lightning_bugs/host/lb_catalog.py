@@ -97,7 +97,7 @@ def decode_power_v1(blk) -> dict:
             "usb": bool(blk.power_state & 2), "wakes": blk.wake_count}
 
 
-EFFECT_NAMES = {"comet": 0, "chaser": 1}          # index into EFFECTS[] in lightning_bugs.ino
+EFFECT_NAMES = {"comet": 0, "chaser": 1, "wipe": 2}          # index into EFFECTS[] in lightning_bugs.ino
 
 
 def decode_show_v1(blk) -> dict:

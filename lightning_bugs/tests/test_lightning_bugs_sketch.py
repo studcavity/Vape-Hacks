@@ -42,7 +42,7 @@ def effects_exe(tmp_path_factory):
 def render(exe, effect, nslots):
     out = subprocess.run([str(exe), str(effect), str(nslots)], capture_output=True, text=True, check=True).stdout.split("\n")
     head = dict(kv.split("=") for kv in out[0].split())
-    rows = [tuple(map(int, line.split())) for line in out[1:] if line and not line.startswith("bytes=")]      # (k, slot, lit LEDs, brightest)
+    rows = [tuple(map(int, line.split())) for line in out[1:] if line and not line.startswith(("bytes=", "frame "))]      # (k, slot, lit LEDs, brightest)
     return int(head["step_ms"]), int(head["frames"]), rows
 
 
@@ -83,3 +83,72 @@ def touched_bytes(exe, effect, nslots):
 def test_the_show_draws_only_the_halo_ring_and_the_x_logo(effects_exe, effect, nslots):
     """The verified tables (pulsex_map.h): the 14 halo sectors and the 12 X strokes, nothing else, and all of them."""
     assert touched_bytes(effects_exe, effect, nslots) == set(range(30, 40)) | {56, 57, 58, 59} | set(range(16, 28))
+
+
+# ─── wipe ────────────────────────────────────────────────────────────────────
+def dump_frames(exe, effect, nslots):
+    """{(slot, k): [144 brightness values]} from the sketch's own render()."""
+    out = subprocess.run([str(exe), str(effect), str(nslots), "dump"], capture_output=True, text=True, check=True).stdout
+    frames = {}
+    for line in out.split("\n"):
+        if line.startswith("frame "):
+            _, k, s, hexs = line.split()
+            frames[(int(s), int(k))] = [int(hexs[i:i + 2], 16) for i in range(0, 288, 2)]
+    return frames
+
+
+def sketch_u():
+    import csv
+    rows = csv.DictReader((LB.parent / "docs" / "display" / "pulsex-sketch-coords.csv").open())
+    return [round(float(r["u"]) * 100) for r in rows]
+
+
+WIPE, PITCH = 2, 520
+
+
+def test_wipe_runs_as_long_as_the_bar_needs_to_clear_the_last_unit(effects_exe):
+    u = sketch_u()
+    for n in (1, 4):
+        step_ms, frames, _ = render(effects_exe, WIPE, n)
+        assert step_ms == 20
+        assert frames == ((n - 1) * PITCH + max(u) - min(u) + 6 + 70) // 10 + 1
+
+
+def test_wipe_with_no_slot_count_is_a_row_of_one(effects_exe):
+    assert render(effects_exe, WIPE, 0)[:2] == render(effects_exe, WIPE, 1)[:2]
+
+
+def test_wipe_sweeps_left_to_right_over_the_whole_row(effects_exe):
+    u, n = sketch_u(), 4
+    frames = dump_frames(effects_exe, WIPE, n)
+    total = render(effects_exe, WIPE, n)[1]
+    first_lit = {}
+    head_x = []
+    for k in range(total):
+        centre_num = centre_den = 0
+        for s in range(n):
+            f = frames[(s, k)]
+            for i, v in enumerate(f):
+                if v:
+                    first_lit.setdefault((s, i), k)
+                if v == 255:
+                    centre_num += u[i] + s * PITCH
+                    centre_den += 1
+        if centre_den:
+            head_x.append(centre_num / centre_den)
+    assert len(first_lit) == n * 144, "every LED of every unit is reached by the bar"
+    assert head_x == sorted(head_x), "the bright head only moves right"
+    firsts = [min(first_lit[(s, i)] for i in range(144)) for s in range(n)]
+    assert firsts == sorted(firsts) and len(set(firsts)) == n, "units light up in slot order"
+    # within one unit, an LED further right is first lit no earlier than one further left
+    order = sorted(range(144), key=lambda i: u[i])
+    assert [first_lit[(1, i)] for i in order] == sorted(first_lit[(1, i)] for i in order)
+
+
+def test_wipe_ends_dark_and_has_a_fading_tail(effects_exe):
+    n = 2
+    frames = dump_frames(effects_exe, WIPE, n)
+    total = render(effects_exe, WIPE, n)[1]
+    assert not any(frames[(s, total - 1)][i] == 255 for s in range(n) for i in range(144)), "the head has left"
+    mid = frames[(0, 40)]
+    assert 255 in mid and any(0 < v < 255 for v in mid), "bright head plus a graded tail"
