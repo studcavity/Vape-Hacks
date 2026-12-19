@@ -64,10 +64,15 @@ for the same SPI header (`5A FF 01 5A 24 21 3D 01 83 …`):[^sm-ino]
 | Bolt | 28, 29 (+ 74, 76) | 32 |
 | Bytes 16 to 27 | The X logo | Bottom digits |
 
-Two explanations are plausible and neither is verified: the sketch is for a different variant (that repo says the regular
-Pulse X and the special editions differ), or one of the two maps is wrong. The repo's code addresses single *bits* of
-each byte (bit 3 for digits, bit 5 for the halo, bit 7 in the README), whereas upstream treats any non-zero byte as on and
-the driver as 8-bit grayscale. That fits one byte per LED with the bits being brightness levels, but it is a guess.
+Two explanations are plausible for the *index* disagreement and neither is verified: the sketch is for a different variant (that
+repo says the regular Pulse X and the special editions differ), or one of the two maps is wrong.
+
+**Bits versus bytes: settled on the canary.** The repo's code addresses single *bits* of each byte (bit 3 for digits, bit 5 for the halo,
+bit 7 in the README), whereas upstream treats any non-zero byte as on and the driver as 8-bit grayscale. Running the
+[`lb_scan` probe](../tooling/led-probe-firmware.md) on the Pulse X Jam canary (observed by the unit's owner, 2026-12-19) showed:
+the byte lap lights **one LED per byte**, and the bit lap lights **one LED at rising brightness** as the value goes 0x01, 0x02 ... 0x80.
+So a byte is one LED and its value is its brightness; "bit 3" or "bit 5" in the third-party code is just a brightness level.
+This holds for the bytes that were watched; the full byte-to-LED table is still to be recorded.
 
 **The photo.** The README's photo of a lit unit shows the digit, X and icon LEDs in a column at the right and green dot
 fields to the left, strongly foreshortened because it is shot from the side.[^sm-readme] It is not usable for

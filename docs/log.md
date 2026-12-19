@@ -1,5 +1,6 @@
 ## 2026-12-19
 
+- `display/pulsex-sketch-layout.md`: first canary result from `lb_scan`: one byte = one LED, value = brightness (not bit-addressed).
 - `lightning-bugs/sketch-ids.md`: sketch id (bits 8..15 of header word `fw_flags`) with a registry in `lb_catalog.py`; the probes now report their own version (0.1.0) instead of borrowing 0.90/0.91. No wire-format change.
 - `tooling/led-probe-firmware.md`: the `lb_scan` and `lb_sweep` probe firmwares, `lb_flash.py --sketch`, and how to read the results (not yet run on a unit).
 - `display/pulsex-sketch-layout.md` and `pulsex-sketch-coords.csv`: our own approximate LED positions read from the sm2013-vapehack sketch; records the numbering conflict with our byte map.

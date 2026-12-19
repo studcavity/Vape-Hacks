@@ -18,8 +18,9 @@ sources:
 ---
 
 `status: draft`. Both firmwares compile, pass the `lb_flash.py` source and binary safety checks, and are tested natively
-under a simulated clock (`lightning_bugs/tests/test_lb_probes.py`). **Neither has been run on a unit yet.** What the real
-display shows is what they are for.
+under a simulated clock (`lightning_bugs/tests/test_lb_probes.py`). **`lb_scan` has run on the canary** (2026-12-19): the byte lap
+lights one LED per byte and the bit lap shows one LED at rising brightness, so a byte is one LED and its value is its brightness.
+Which byte lights which LED is not yet recorded, and `lb_sweep` has not been run.
 
 They settle the open question in [Pulse X display sketch](../display/pulsex-sketch-layout.md): upstream's byte map and a
 third-party sketch's byte/bit map disagree, and our positions are only tied to the second.
