@@ -2,13 +2,12 @@
 
 Used by tools/gen_sim.py. Sources, confidence and the reasoning are in docs/display/pulsex-body-geometry.md. Lengths in millimetres.
 
-The sketch is fitted onto the display glass by a translation and ONE uniform scale of the whole array (no per-region stretching, the
-owner's rule): the sketch's bounding box (4.50 x 3.89 units) has the same shape as the glass window (87.6 x 76 mm), so one scale,
-MM_PER_U, puts the leftmost LED at the far end of the long flat, the rightmost at the far end of the short flat, and the top and bottom
-LEDs at the top and bottom of the window. The glass is a path of three parts, in plan view (viewer in front, depth toward the viewer is
-positive): the LONG flat (FLAT_LONG mm, x = -R, left), the half circle of radius R = WIDTH / 2 whose apex is nearest the viewer, and
-the SHORT flat (FLAT_SHORT mm, x = +R, right). A sketch LED's arc length from the long end is MM_PER_U * (u - U_LEFT).
-The wipe is unchanged: it sweeps the flat sketch u at a constant speed in firmware; this only says where each LED really is.
+The third-party sketch is NOT to scale (owner, 2026-12-19): it is only a reference for where LEDs sit relative to each other and for their
+byte numbers. So this is a stand-in until real positions exist: the halo ring (sketch u = 0) is centred on the front, at the apex of the half
+circle, and the whole sketch is scaled by one uniform factor, MM_PER_U, the largest that keeps every LED on the glass (the short side
+limits it). The glass is a path in plan view (viewer in front, depth toward the viewer positive): the LONG flat (FLAT_LONG mm, x = -R,
+left), the half circle of radius R = WIDTH / 2 whose apex is nearest the viewer, and the SHORT flat (FLAT_SHORT mm, x = +R, right).
+The wipe is unchanged: it sweeps the flat sketch u at a constant speed in firmware; this only says where each LED is drawn.
 """
 import math
 
@@ -21,9 +20,9 @@ R = WIDTH / 2
 S_TOTAL = FLAT_LONG + math.pi * R + FLAT_SHORT
 U_LEFT, U_RIGHT = -2.13, 2.37   # the sketch's horizontal extent (the CSV's min and max u; a test checks)
 V_TOP, V_BOTTOM = -1.71, 2.18   # and vertical extent (v is DOWN)
-MM_PER_U = S_TOTAL / (U_RIGHT - U_LEFT)   # 19.46: one halo-ring radius, the same across and down. ASSUMED: the sketch's extent is the glass window
-                                          # (the aspect ratios agree to 0.2 %: sketch 1.155, glass 87.6 / 76 = 1.153)
+U_APEX = 0.0                    # the halo ring's centre is dead centre on the front (owner)
 _ARC = math.pi * R
+MM_PER_U = (FLAT_SHORT + _ARC / 2) / (U_RIGHT - U_APEX)   # 15.1: the largest scale that keeps the rightmost LED on the short flat
 
 
 def led(u: float, v: float) -> dict:
@@ -31,7 +30,7 @@ def led(u: float, v: float) -> dict:
 
     x across and depth toward the viewer (plan view), nx/ny the outward normal in the same axes (facing for a viewer at plan angle psi
     is nx sin psi + ny cos psi), z up."""
-    a = MM_PER_U * (u - U_LEFT) - FLAT_LONG - _ARC / 2   # arc length from the apex, + to the right
+    a = MM_PER_U * (u - U_APEX)                          # arc length from the apex, + to the right
     if a < -_ARC / 2:                                    # on the long flat
         x, d, nx, ny = -R, -(-a - _ARC / 2), -1.0, 0.0
     elif a <= _ARC / 2:                                  # on the half circle

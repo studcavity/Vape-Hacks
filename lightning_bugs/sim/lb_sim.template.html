@@ -110,7 +110,7 @@
       actually are does not reach the firmware, so an arrangement that is not a left-to-right row shows what the units would really do,
       not what you might wish they did.<br><br>
       LED positions are approximate, read by eye from a hand-drawn sketch (<code>docs/display/pulsex-sketch-layout.md</code>) and wrapped onto the body with <code>docs/display/pulsex-body-geometry.md</code> (the scale and the apex are assumptions);
-      colours are indicative. Units are drawn 5.2 sketch units apart in a row, the firmware's <code>WIPE_PITCH</code> (about 101 mm in the body views).
+      colours are indicative. Units are drawn 5.2 sketch units apart in a row, the firmware's <code>WIPE_PITCH</code> (about 78 mm in the body views).
       Drag a unit to move it, drag the background to pan, scroll to zoom. Space toggles play.
     </p>
   </aside>
@@ -402,8 +402,8 @@
   $("effect").value = S.effect;
   $("effect").addEventListener("change", () => { S.effect = $("effect").value; S.t = 0; updateShow(); });
   const VIEWNOTE = {
-    front: "The sketch fitted onto the display glass: 29 mm flat (left), the half-circle front, 13 mm flat (right), the LEDs covering all of it. From straight on you see the half circle; the flats are edge on and squeezed against the sides. Turn the viewing angle to look along them. LEDs facing away from the viewer are dimmed. The dashed line is the wipe's bar, a line of constant position on the sketch.",
-    top: "Plan view, viewer at the bottom; the blue line is the display glass (29 mm flat, half circle, 13 mm flat) with the whole sketch fitted onto it by one scale, so the LEDs run the full length of the glass. The dashed tick is the wipe's bar, which moves at constant speed along the glass. Position along the row only; y and rotation are ignored here.",
+    front: "The sketch placed on the display glass (stand-in positions): 29 mm flat (left), the half-circle front with the ring dead centre, 13 mm flat (right). From straight on you see the half circle; the flats are edge on and squeezed against the sides. Turn the viewing angle to look along them. LEDs facing away from the viewer are dimmed. The dashed line is the wipe's bar, a line of constant position on the sketch.",
+    top: "Plan view, viewer at the bottom; the blue line is the display glass (29 mm flat, half circle, 13 mm flat) with the sketch placed on it (ring centred, one uniform scale). The dashed tick is the wipe's bar, which moves at constant speed along the glass. Position along the row only; y and rotation are ignored here.",
     flat: "The sketch as drawn on paper, unrolled. This is not what the wipe sweeps any more (it sweeps the curved positions), so a bar can look uneven here.",
   };
   function setYaw(deg) {

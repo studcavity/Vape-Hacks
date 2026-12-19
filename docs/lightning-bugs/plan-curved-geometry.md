@@ -16,7 +16,7 @@ sources:
     title: lightning_bugs.ino (wipeRender, WIPE_PITCH)
 ---
 
-**Status: done in part, 2026-12-19, branch `05-curved-geometry`: the simulator draws the curved body ([body geometry](../display/pulsex-body-geometry.md)). The owner rejected steps 3 and 4 (a wipe tied to physical x): he watches from the left and at 45 degrees, wants the constant speed of the flat sweep, and wants the sketch fitted to the glass by translation and one uniform scale only, so the firmware is unchanged.** The plan below is kept as written, for its rationale.
+**Status: done in part, 2026-12-19, branch `05-curved-geometry`: the simulator draws the curved body ([body geometry](../display/pulsex-body-geometry.md)). The owner rejected steps 3 and 4 (a wipe tied to physical x): he watches from the left and at 45 degrees, wants the constant speed of the flat sweep, and wants the sketch placed by translation and one uniform scale only (and now treats the sketch as not to scale), so the firmware is unchanged.** The plan below is kept as written, for its rationale.
 
 # Problem
 

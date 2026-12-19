@@ -18,28 +18,33 @@ def test_the_extent_constants_are_the_csv_extent():
     assert (geo.V_TOP, geo.V_BOTTOM) == (min(VS), max(VS))
 
 
-def test_the_leds_cover_the_whole_glass_from_one_uniform_scale():
-    left, right = geo.led(geo.U_LEFT, 0), geo.led(geo.U_RIGHT, 0)
-    assert (left["x"], left["depth"]) == (-145, -290), "the far end of the 29 mm flat"
-    assert (right["x"], right["depth"]) == (145, -130), "the far end of the 13 mm flat"
-    assert left["ny"] == right["ny"] == 0, "both ends are on the flats, facing sideways"
-    height = (geo.led(0, geo.V_TOP)["z"] - geo.led(0, geo.V_BOTTOM)["z"]) / 10
-    assert abs(height - geo.HEIGHT) < 0.5, "the sketch's height lands on the window's 76 mm with the same scale as across"
-    assert abs((geo.U_RIGHT - geo.U_LEFT) / (geo.V_BOTTOM - geo.V_TOP) - geo.S_TOTAL / geo.HEIGHT) < 0.01, "same aspect as the glass"
+def test_the_ring_is_dead_centre_on_the_front():
+    for u in (0.0,):
+        p = geo.led(u, 0)
+        assert p["x"] == 0 and p["depth"] == 145 and p["ny"] == 1.0
+    halo = [float(r["u"]) for r in ROWS if r["region"] == "halo"]
+    assert abs((min(halo) + max(halo)) / 2) < 0.02, "the ring really is centred on sketch u = 0"
+
+
+def test_every_led_is_on_the_glass_and_the_short_side_limits_the_scale():
+    for u in US:
+        p = geo.led(u, 0)
+        assert p["depth"] >= -130 and p["x"] >= -145, f"u {u} is past the end of a flat"
+    assert geo.led(geo.U_RIGHT, 0)["depth"] == -130, "the rightmost LED is exactly at the far end of the 13 mm flat"
+    assert geo.led(geo.U_LEFT, 0)["depth"] > -290, "and the left side stops short of the end of the 29 mm flat"
 
 
 def test_one_scale_everywhere_no_piecewise_stretching():
-    """Arc length along the glass is exactly proportional to u (walk the path and measure it)."""
-    def arc_from_left(u):
+    """Arc length along the glass is exactly proportional to the distance from the ring (walk the path and measure it)."""
+    def arc_from_apex(u):
         p = geo.led(u, 0)
         if p["nx"] == -1.0 and p["ny"] == 0.0:
-            return geo.FLAT_LONG - math.hypot(p["x"] / 10 + geo.R, p["depth"] / 10)
+            return -(geo._ARC / 2 + math.hypot(p["x"] / 10 + geo.R, p["depth"] / 10))
         if p["nx"] == 1.0 and p["ny"] == 0.0:
-            return geo.FLAT_LONG + math.pi * geo.R + math.hypot(p["x"] / 10 - geo.R, p["depth"] / 10)
-        th = math.atan2(p["x"] / 10, p["depth"] / 10)                   # angle from the apex
-        return geo.FLAT_LONG + geo.R * (th + math.pi / 2)
-    for u in (-1.5, -0.7, 0.0, 0.4, 1.2):
-        assert abs(arc_from_left(u) - geo.MM_PER_U * (u - geo.U_LEFT)) < 0.25, u
+            return geo._ARC / 2 + math.hypot(p["x"] / 10 - geo.R, p["depth"] / 10)
+        return geo.R * math.atan2(p["x"] / 10, p["depth"] / 10)
+    for u in (-2.0, -1.5, -0.7, 0.4, 1.2, 2.3):
+        assert abs(arc_from_apex(u) - geo.MM_PER_U * u) < 0.25, u
 
 
 def test_x_never_goes_backward_along_the_glass():
