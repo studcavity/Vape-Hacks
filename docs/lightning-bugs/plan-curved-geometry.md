@@ -16,7 +16,7 @@ sources:
     title: lightning_bugs.ino (wipeRender, WIPE_PITCH)
 ---
 
-**Status: not started. Written 2026-12-19 for a session with no context from this one.** Nothing below has been built.
+**Status: built 2026-12-19 on branch `05-curved-geometry` (firmware 0.7.0, simulator views); the geometry assumptions it rests on are in [body geometry](../display/pulsex-body-geometry.md). Not yet flashed or compared on real units.** The plan below is kept as written, for its rationale and open questions.
 
 # Problem
 

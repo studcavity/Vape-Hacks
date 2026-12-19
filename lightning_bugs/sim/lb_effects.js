@@ -79,7 +79,11 @@
     function framesOf(name, nslots, layout = 0) { return effects[effectFor(name, layout)].frames(nslots, layout); }
     function stepMsOf(name, layout = 0) { return effects[effectFor(name, layout)].stepMs; }
 
-    return { effects, frame, framesOf, stepMsOf, effectFor, names: Object.keys(effects), layouts: D.layouts };
+    // Where the wipe's bright edge is at step k, in the unit's own x (tenths of a mm); a unit in slot N sees it at head - N * WIPE_PITCH.
+    // Only for drawing the bar, so it is not part of what the tests compare.
+    function wipeHead(k) { return xMin - C.WIPE_LEAD + k * C.WIPE_SPEED; }
+
+    return { effects, frame, framesOf, stepMsOf, effectFor, wipeHead, names: Object.keys(effects), layouts: D.layouts };
   }
 
   const api = { create };
