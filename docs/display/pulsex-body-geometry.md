@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: "Pulse X body geometry: the display glass wraps the front"
-description: "How we place the 144 LEDs on the display glass of a Geek Bar Pulse X (29 mm flat, half circle, 13 mm flat): the owner's measurements, our assumptions (marked low confidence), the maths, and what uses it."
+description: "Where the 144 LEDs sit on the display glass of a Geek Bar Pulse X (29 mm flat, half circle, 13 mm flat), with the sketch laid on undistorted: the owner's measurements, assumptions, and why the firmware does not use it."
 tags: [display, geometry, leds, wipe, simulator, unverified]
 generated: { by: "claude-code/claude-sonnet-5-5", at: "2026-12-19T00:00:00Z" }
 sources:
@@ -26,25 +26,26 @@ This page records the model that fixes that. The numbers live in one file, [`lig
 **perfect semicircle** of diameter 29 mm (radius 14.5 mm). The display glass runs about **29 mm flat on the long (left) side** and about **13 mm flat on the short (right) side** before the curve
 begins on each. The units stand upright, as in the owner's photo of someone holding one.
 
-**Our model (revised the same day after the owner saw the first simulator).** The display covers the **whole glass**: from the far end of the 29 mm flat, around the half circle (arc 45.6 mm), to the far end
-of the 13 mm flat, 87.6 mm in all. The sketch's horizontal axis is unrolled onto that path (leftmost LED at the long flat's far end, rightmost at the short flat's), so an LED's position is its arc length along the glass.
-From that we get, in the plan view (viewer in front): `x` across, `depth` toward the viewer, and the outward normal. The long flat is at `x = -R` running front to back, the semicircle's apex is
-nearest the viewer, the short flat is at `x = +R`. Vertical position is the sketch's `v` times `MM_PER_V`. An LED's **facing** for a viewer at angle `psi` from straight on is `normal . (sin psi, cos psi)`;
-the simulator squeezes and dims LEDs by it. (The first version put the LEDs only on the half circle, symmetrically; that made the right side look twice its real size and left the flats out.)
+**Our model (third version; the owner steered each change).** The sketch is laid on the glass **undistorted**: one halo-ring radius is `MM_PER_U` = 10 mm both across and down, and the point `U0` = -0.05
+(between the halo ring, centred at u 0.00, and the digit columns, at about -0.10) sits at the **apex** of the half circle, because the owner says the ring and the digits are dead centre on the front and
+vertically in line. Sketch distance to the right of the apex is distance along the glass path, in the plan view (viewer in front): the long flat on the left (`x = -R`, running front to back), the half
+circle (arc 45.6 mm, apex nearest the viewer), the short flat on the right (`x = +R`). The sketch is 4.5 units (45 mm) wide, so it fills the half circle and reaches about 1.4 mm onto the short flat; the
+29 mm and 13 mm flats are mostly glass beyond the LEDs. Each LED gets `x`, `depth`, an outward normal and a height; an LED's **facing** for a viewer at plan angle `psi` from straight on is
+`normal . (sin psi, cos psi)`, which the simulator uses to squeeze and dim it.
+
+*History.* Version 1 put the LEDs only on the half circle, symmetrically, and swept the projected position `x`; version 2 stretched the whole sketch across all 87.6 mm of glass. The owner rejected both: the
+ring and digits must be dead centre, and the **wipe must keep the constant speed it has in firmware 0.5/0.6** (a sweep of the flat sketch), because the units are watched from the left and at 45 degrees, not just
+the front, so a sweep tied to one viewing direction looks stretched and time-distorted from the others. So **the firmware does not use this model at all**; it only makes the simulator draw where LEDs really are.
 
 **What is assumed, not measured (low confidence, change in `body_geometry.py` and regenerate).**
 
 | Assumption | Value | Why |
 |---|---|---|
-| The sketch fills the glass end to end | leftmost LED = far end of the 29 mm flat, rightmost = far end of the 13 mm flat | The owner's description of the pane. If the LEDs stop short of the glass edges, the mapping is stretched a little. |
-| Linear unrolling | equal sketch distance is equal glass distance, horizontally | The sketch is a flat drawing, so its horizontal scale (about 19 mm per halo-ring radius) differs from its vertical one. |
-| Millimetres per sketch `v` unit (`MM_PER_V`) | 10 mm per halo-ring radius | The lit column (top digits to droplet) then spans about 39 mm, near what the product photo shows. |
-| Body's vertical centre 5 mm above the lit column's | by eye | Only affects where the body outline is drawn. |
+| Undistorted scale (`MM_PER_U`) | 10 mm per halo-ring radius, across and down | The lit column (top digits to droplet) then spans about 39 mm, near the product photo; and the sketch then just fits the half circle. |
+| Apex at sketch u -0.05 | `U0` | Ring and digits are dead centre (owner). |
+| Body's vertical centre 5 mm above the lit column's | by eye | Only affects the drawn body outline. |
 | Back corner radius 8 mm | by eye | Only the top-down outline. |
 
-Result: the halo ring (sketch `u` = 0) lands about 10 mm to the left of the apex, on the curve toward the long side, which is where the ring sits in the product photo of the long side.
+**What uses it.** Only the [simulator](../lightning-bugs/simulator.md) (`tools/gen_sim.py`): the front view (with a viewing-angle slider), the top-down plan and the flat view. The wipe's bar is drawn as the line of constant sketch position on the glass, moving at the firmware's constant speed.
 
-**What uses it.** The wipe ([effects](../lightning-bugs/effects-and-slots.md)) sweeps `x` in tenths of a millimetre (firmware 0.7.0): a bar plane moving along the row, which crosses the half circle as a viewer in front sees it. **The two flats run front to back, parallel to that plane, so each is lit all at once at its edge** of the unit; to a viewer straight in front they are edge on anyway. If the owner would rather the bar run along the glass (arc length), that is a different, simpler sweep but it brings back the uneven look on the curve, and `WIPE_PITCH` is the row's centre-to-centre spacing in the same unit
-(520 = 52 mm, the old 5.2 radii). The [simulator](../lightning-bugs/simulator.md) draws the front (with a viewing-angle slider), top-down and flat views. Nothing else changed: the comet and chaser do not use positions.
-
-**To check on real units.** Watch three units in a row and compare with the simulator's front view. Measuring the lit column's height and where the outermost LEDs sit relative to the glass edges, in mm, would replace the key assumptions.
+**To check on real units.** Compare the simulator's front view, and the view from 45 degrees, with a lit unit. Measuring the lit column's height in mm would replace the main assumption.

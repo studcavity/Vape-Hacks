@@ -1,6 +1,6 @@
 ## 2026-12-19
 
-- Curved-body geometry (branch 05): owner gave the body (29 x 58 x 76 mm, semicircular front, glass 29 mm flat + half circle + 13 mm flat; first model had only the half circle and was corrected after the owner saw it); `display/pulsex-body-geometry.md` records the model and its assumptions; firmware 0.7.0 wipes across physical x (`SKP_X`); the simulator has front, top-down and flat views. Not flashed yet.
+- Curved-body geometry (branch 05): owner gave the body (29 x 58 x 76 mm, semicircular front, glass 29 mm flat + half circle + 13 mm flat). The simulator now draws the sketch laid undistorted on that glass with the ring and digits dead centre, with a front view (viewing-angle slider), a top-down plan and the flat view; `display/pulsex-body-geometry.md` records the model. Two earlier attempts (a wipe sweeping projected x, and a stretched sketch) were rejected by the owner; the firmware wipe is unchanged (constant speed over the flat sketch).
 - Blue Rancher: could not be dumped yet (wiggly USB-C port; woken only by the power cable then swapped for the harness). Orange confirmed the probe and harness are fine. Procedure for cable-woken units added to `tooling/swd-wiring.md`.
 - Strawberry B-Burst (`09-5c438500`) flashed with 0.6.0 and synced as slot 1 of 3 (wipe). Row: Orange 0, Strawberry 1, Blackberry Blueberry 2.
 - Dumped Strawberry B-Burst (same stock image as Blackberry Blueberry; owner holds a verified copy). Its slide switch no longer wakes it: wake with the USB cable.
