@@ -874,7 +874,7 @@ pytestmark_restore = pytest.mark.skipif(not STOCK.is_file(), reason="upstream ba
 
 
 def restore_args(image, dry_run=False, yes=True, wait=0.0):
-    return argparse.Namespace(image=str(image), dry_run=dry_run, yes=yes, wait=wait, probe=None, target="py32f030x8", frequency=500_000)
+    return argparse.Namespace(image=str(image), dry_run=dry_run, yes=yes, wait=wait, verify_wait=5.0, probe=None, target="py32f030x8", frequency=500_000)
 
 
 def known_image(tmp_path):

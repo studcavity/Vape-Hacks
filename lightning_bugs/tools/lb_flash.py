@@ -458,6 +458,9 @@ def cmd_restore(args) -> None:
     log("$ " + " ".join(cmd))
     if subprocess.run(cmd).returncode:
         raise Fail("pyocd flash failed")
+    # The unit restarts on stock firmware, which sleeps and then answers SWD only in short windows: poll for the read-back.
+    log("flash written. Verifying by read-back: wake the unit now (slide switch or power cable)...")
+    poll_until(lambda: with_target(args, lambda target: target.read32(FLASH_BASE), "the chip"), args.verify_wait)
     after = read_flash(args, FLASH_SIZE)
     if after[:lb_catalog.DATA_PAGE] != code:
         raise Fail(f"read back, the code differs from the image: {describe_diff(after[:lb_catalog.DATA_PAGE], code)}")
@@ -830,6 +833,8 @@ def main() -> int:
     rp.add_argument("--yes", action="store_true", help="don't prompt")
     rp.add_argument("--wait", type=float, nargs="?", const=120.0, default=0.0, metavar="SECONDS",
                     help="poll for the chip first (a sleeping unit)")
+    rp.add_argument("--verify-wait", type=float, default=180.0, metavar="SECONDS",
+                    help="after writing, poll this long for the unit to answer so the read-back can verify it (default 180)")
     cp = sub.add_parser("classify", help="say which stock image / LED numbering a saved dump is (no probe needed)")
     cp.add_argument("files", nargs="+", metavar="FILE")
     dp = sub.add_parser("dump", help="read the flash twice, compare, save a backup (and say which LED numbering it is)")

@@ -34,6 +34,8 @@ and the data page is byte-for-byte what it was before. `--dry-run` only reads an
 same family: the images are identical outside the data page (Blackberry Blueberry and Strawberry B-Burst share one; so presumably Orange, whose dump is held by the owner). After a restore the unit is stock again: it answers
 SWD only in short windows after waking (`--poll`/`--wait`), and Strawberry B-Burst wakes only from the power cable.
 
+**Blackberry Blueberry was restored to stock (2026-12-19)** with `restore` from its own dump: pyocd erased and programmed the first 20 KB, the rest was already identical, the data page was not touched. The read-back **was not done**: the unit restarted on stock firmware and slept, and the owner chose to skip verifying this one. `restore` now polls for the unit after writing (`--verify-wait`, wake it then) so the read-back happens.
+
 **Current row (2026-12-19):** Orange slot 0, Strawberry B-Burst slot 1, Blackberry Blueberry slot 2, all `wipe`, `--nslots 3`, a show every 15 s. pink&blue is back on stock firmware and not in the row.
 
 **Row order for the wipe (owner, 2026-12-19), left to right = slot:** 0 Orange Fucking Fab, 1 pink&blue, 2 Blackberry Blueberry (`--nslots 3`, about 5.2 halo radii centre to centre).
