@@ -1,5 +1,6 @@
 ## 2026-12-19
 
+- Blue Rancher: could not be dumped yet (wiggly USB-C port; woken only by the power cable then swapped for the harness). Orange confirmed the probe and harness are fine. Procedure for cable-woken units added to `tooling/swd-wiring.md`.
 - Strawberry B-Burst (`09-5c438500`) flashed with 0.6.0 and synced as slot 1 of 3 (wipe). Row: Orange 0, Strawberry 1, Blackberry Blueberry 2.
 - Dumped Strawberry B-Burst (same stock image as Blackberry Blueberry; owner holds a verified copy). Its slide switch no longer wakes it: wake with the USB cable.
 - pink&blue restored to its stock firmware from the verified dump (read-back byte-identical). Blackberry Blueberry's `sketch` layout confirmed by eye. pink&blue's bytes 105 to 143 are all on the right.
