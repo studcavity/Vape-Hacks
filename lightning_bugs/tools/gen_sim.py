@@ -41,7 +41,8 @@ def build_data() -> str:
     data = {
         "x": [p["x"] for p in pl],               # across the curved front, tenths of a mm: what the wipe sweeps
         "depth": [p["depth"] for p in pl],       # toward the viewer, tenths of a mm
-        "facing": [p["facing"] for p in pl],     # cos of the angle off the viewer: 1 face on, 0 edge on
+        "nx": [p["nx"] for p in pl],             # outward normal in the plan (x across, y toward a viewer in front)
+        "ny": [p["ny"] for p in pl],
         "body": geo.body(),
         "u": [round(float(r["u"]) * 100) for r in rows],
         "v": [round(float(r["v"]) * 100) for r in rows],

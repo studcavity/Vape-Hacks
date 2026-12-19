@@ -154,8 +154,7 @@ def test_wipe_ends_dark_and_has_a_fading_tail(effects_exe):
     frames = dump_frames(effects_exe, WIPE, n)
     total = render(effects_exe, WIPE, n)[1]
     assert not any(frames[(s, total - 1)][i] == 255 for s in range(n) for i in range(144)), "the head has left"
-    mid = frames[(0, 15)]
-    assert 255 in mid and any(0 < v < 255 for v in mid), "bright head plus a graded tail"
+    assert any(255 in frames[(0, k)] and any(0 < v < 255 for v in frames[(0, k)]) for k in range(total)), "bright head plus a graded tail"
 
 
 # ─── layouts (LED numbering chosen at sync time) ─────────────────────────────

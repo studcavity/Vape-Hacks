@@ -78,6 +78,8 @@
       <option value="top">Top-down: the wipe plane crossing the curved fronts</option>
       <option value="flat">Flat sketch (unrolled, as drawn on paper)</option>
     </select>
+    <div id="yawrow"><label for="yaw">Viewing angle (front view): <span id="yawval">0</span>° from straight on</label>
+      <input id="yaw" type="range" min="-90" max="90" value="0" step="5"></div>
     <div class="note" id="viewnote"></div>
 
     <h2>Arrangement</h2>
@@ -131,14 +133,14 @@
   const vMid = (Math.min(...D.v) + Math.max(...D.v)) / 200, bodyMid = vMid - B.centre_above_leds / 100;    // v is DOWN
   const BOXES = {
     flat:  { u0: Math.min(...D.u) / 100 - 0.32, u1: Math.max(...D.u) / 100 + 0.32, v0: Math.min(...D.v) / 100 - 0.32, v1: Math.max(...D.v) / 100 + 0.32 },
-    front: { u0: -BW / 2, u1: BW / 2, v0: bodyMid - BH / 2, v1: bodyMid + BH / 2 },
+    front: { u0: -BW / 2, u1: BW / 2, v0: bodyMid - BH / 2, v1: bodyMid + BH / 2 },        // u0/u1 follow the viewing angle (setYaw)
     top:   { u0: -BW / 2, u1: BW / 2, v0: RAD - BB, v1: RAD },          // plan: the half circle's apex (toward the viewer) is at +RAD
   };
   let BOX = BOXES.front;
   const BLUE = new Set(["digit-top", "digit-bottom", "x-logo", "bolt", "blob"]);
   const $ = (id) => document.getElementById(id);
 
-  const S = { mode: "front", units: [], effect: "wipe", playing: true, speed: 1, gapMs: 1500, t: 0,
+  const S = { yaw: 0, mode: "front", units: [], effect: "wipe", playing: true, speed: 1, gapMs: 1500, t: 0,
               view: { cx: 0, cy: 0, scale: 40 }, drag: null, last: 0 };
 
   // ── arrangements ──────────────────────────────────────────────────────────
@@ -242,6 +244,17 @@
       for (let j = 0; j <= 6; j++) { const a = (a0 + 15 * j) * Math.PI / 180; pts.push([cx + rc * Math.cos(a), back + rc + rc * Math.sin(a)]); }
     return pts;
   }
+  // The display glass on the plan: the long flat, the half circle, the short flat, drawn heavier than the body outline.
+  function paneLine(un) {
+    const pts = [[-RAD, -B.flat_long / 100], [-RAD, 0]];
+    for (let j = 1; j < 24; j++) { const a = Math.PI * j / 24; pts.push([-RAD * Math.cos(a), RAD * Math.sin(a)]); }
+    pts.push([RAD, 0], [RAD, -B.flat_short / 100]);
+    ctx.beginPath(); pts.forEach(([a, b], i) => { const [x, y] = toScreen(...toWorld(un, a, b)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.strokeStyle = "rgba(90,170,255,.45)"; ctx.lineWidth = Math.max(2, S.view.scale * 0.1); ctx.lineCap = "round"; ctx.stroke(); ctx.lineCap = "butt";
+    const [lx, ly] = toScreen(...toWorld(un, -RAD - 0.5, -B.flat_long / 200)), [rx, ry] = toScreen(...toWorld(un, RAD + 0.5, -B.flat_short / 200));
+    ctx.fillStyle = "#8497ad"; ctx.font = `${Math.max(9, Math.min(12, S.view.scale * 0.2))}px system-ui, sans-serif`; ctx.textBaseline = "middle";
+    ctx.textAlign = "right"; ctx.fillText(`${B.flat_long / 10} mm`, lx, ly); ctx.textAlign = "left"; ctx.fillText(`${B.flat_short / 10} mm`, rx, ry);
+  }
   function currentFrames() {
     const tl = timeline();
     const k = S.t < tl.showMs ? Math.floor(S.t / tl.e.stepMs) : -1;
@@ -265,9 +278,10 @@
       const edge = slot === S.drag?.unit ? "#5ab0ff" : "#243040";
       if (S.mode === "front") {
         poly(roundRect(-0.55, BOX.v0 - 0.95, 0.55, BOX.v0 + 0.1, 0.25), "#141c27", edge);          // mouthpiece
-        poly(roundRect(BOX.u0, BOX.v0, BOX.u1, BOX.v1, 0.75), "#0e151e", edge);
+        poly(roundRect(BOX.u0, BOX.v0, BOX.u1, BOX.v1, Math.min(0.75, (BOX.u1 - BOX.u0) / 2.2)), "#0e151e", edge);
       } else if (S.mode === "top") {
         poly(planOutline(), "#0e151e", edge);
+        paneLine(un);
       } else {
         poly([[BOX.u0, BOX.v0], [BOX.u1, BOX.v0], [BOX.u1, BOX.v1], [BOX.u0, BOX.v1]], "#0e151e", edge);
       }
@@ -294,10 +308,14 @@
       if (Ls.positions) {
         if (S.mode === "top") {
           ctx.globalCompositeOperation = "lighter";                            // heights collapse onto the arc: let them add up
-          for (let i = 0; i < 144; i++) if (f[i]) led(...toScreen(...toWorld(un, D.x[i] / 100, D.depth[i] / 100)), f[i], BLUE.has(D.region[i]));
+          for (let i = 0; i < 144; i++) led(...toScreen(...toWorld(un, D.x[i] / 100, D.depth[i] / 100)), f[i], BLUE.has(D.region[i]));
           ctx.globalCompositeOperation = "source-over";
         } else if (S.mode === "front") {
-          for (let i = 0; i < 144; i++) led(...toScreen(...toWorld(un, D.x[i] / 100, D.v[i] / 100)), f[i], BLUE.has(D.region[i]), D.facing[i]);
+          const cy = Math.cos(S.yaw * Math.PI / 180), sy = Math.sin(S.yaw * Math.PI / 180);
+          for (let i = 0; i < 144; i++) {
+            const face = D.nx[i] * sy + D.ny[i] * cy;                                  // > 0: faces the viewer
+            led(...toScreen(...toWorld(un, (D.x[i] * cy - D.depth[i] * sy) / 100, D.v[i] / 100)), f[i], BLUE.has(D.region[i]), Math.max(0, face));
+          }
         } else {
           for (let i = 0; i < 144; i++) led(...toScreen(...toWorld(un, D.u[i] / 100, D.v[i] / 100)), f[i], BLUE.has(D.region[i]));
         }
@@ -368,12 +386,19 @@
   $("effect").value = S.effect;
   $("effect").addEventListener("change", () => { S.effect = $("effect").value; S.t = 0; updateShow(); });
   const VIEWNOTE = {
-    front: "Each LED is placed on the half-circle front (29 mm wide) and seen from the front: those near the sides are squeezed and dimmed. The dashed line is where the wipe's bar is, in millimetres across the body.",
-    top: "Plan view, viewer at the bottom. Lit LEDs are on the arc; the dashed line is the wipe plane, which is what the firmware sweeps. Position along the row only; y and rotation are ignored here.",
+    front: "The display glass runs 29 mm flat (left), around the half-circle front, then 13 mm flat (right). From straight on you see the half circle; the flats are edge on and squeezed against the sides. Turn the viewing angle to look along them. LEDs facing away from the viewer are dimmed. The dashed line is the wipe's bar.",
+    top: "Plan view, viewer at the bottom; the blue line is the display glass (29 mm flat, half circle, 13 mm flat). The dashed line is the wipe plane, which is what the firmware sweeps: it crosses the half circle front to back as a viewer in front sees it, and meets each flat all at once, since the flats run parallel to it. Position along the row only; y and rotation are ignored here.",
     flat: "The sketch as drawn on paper, unrolled. This is not what the wipe sweeps any more (it sweeps the curved positions), so a bar can look uneven here.",
   };
-  function setMode(m) { S.mode = m; BOX = BOXES[m]; $("viewnote").textContent = VIEWNOTE[m]; fitView(); }
+  function setYaw(deg) {
+    S.yaw = deg; $("yawval").textContent = String(deg);
+    const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180), xs = planOutline().map(([a, b]) => a * c - b * s);
+    BOXES.front.u0 = Math.min(...xs); BOXES.front.u1 = Math.max(...xs);
+    if (S.mode === "front") fitView();
+  }
+  function setMode(m) { S.mode = m; BOX = BOXES[m]; $("viewnote").textContent = VIEWNOTE[m]; $("yawrow").style.display = m === "front" ? "" : "none"; if (m === "front") setYaw(S.yaw); fitView(); }
   $("view").addEventListener("change", () => setMode($("view").value));
+  $("yaw").addEventListener("input", () => setYaw(parseInt($("yaw").value, 10)));
   $("play").addEventListener("click", () => { S.playing = !S.playing; $("play").textContent = S.playing ? "Pause" : "Play"; });
   $("speed").addEventListener("change", () => { S.speed = parseFloat($("speed").value); });
   $("gap").addEventListener("input", () => { S.gapMs = Math.max(0, parseFloat($("gap").value) || 0) * 1000; updateShow(); });
