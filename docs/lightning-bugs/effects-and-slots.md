@@ -10,7 +10,7 @@ sources:
     title: lightning_bugs.ino (EFFECTS table)
 ---
 
-Every unit runs the same firmware. What differs is one sync-block word, `show_cfg` = `effect | slot << 8 | nslots << 16`,
+Every unit runs the same firmware. What differs is one sync-block word, `show_cfg` = `effect | slot << 8 | nslots << 16 | layout << 24`,
 written by the host together with the sync (before the final `seq`, so the unit adopts it atomically with the grid).[^lb-ino]
 `0` plays the comet exactly as before.
 
@@ -18,7 +18,8 @@ written by the host together with the sync (before the final `seq`, so the unit 
 python3 host/lb_sync.py sync   --every 3600 --effect chaser --slot 0 --nslots 4   # first unit of four
 python3 host/lb_sync.py sync   --every 3600 --effect chaser --assign row.txt      # slot = this UID's line in row.txt
 python3 host/lb_sync.py resync --slot 2                                           # change only the slot
-python3 host/lb_sync.py resync                                                    # keeps effect/slot/nslots
+python3 host/lb_sync.py sync   --every 3600 --effect comet --layout pnb           # a unit whose stock image is upstream's Jam image
+python3 host/lb_sync.py resync                                                    # keeps effect/slot/nslots/layout
 ```
 
 - **For test runs, use `--every 15`** (a show every 15 s) and `--duration 60` (about a minute of sampling instead of ten): `python3 host/lb_sync.py sync --every 15 --duration 60 --effect chaser --slot 0 --nslots 4`. `--every 60` makes you wait up to a minute per look. The short fit is rough (a 60 s rate estimate is still moving); use the default duration and a real cadence for a lasting sync.
@@ -29,6 +30,7 @@ python3 host/lb_sync.py resync                                                  
 - **Chaser.** The whole halo flashes for 2 steps of 25 ms (full, then a dim fade) in slot order, so a show lasts `nslots * 50 ms`. Its accuracy is the sync accuracy (milliseconds, see [sync design](sync-design.md)).
 - **Comet (id 0).** A bright head circles the 14 halo sectors with a two-step tail; the X logo breathes. 9 laps, 126 steps of 50 ms, 6.3 s. Position does not matter.
 - **Wipe (id 2).** A bright bar with a fading tail sweeps **left to right across the whole row**, over every LED, as if the row were one display. It uses each LED's position (`sketch_pos.h`, generated from the coordinates CSV). Slot N is taken to sit `WIPE_PITCH` (5.2 halo radii) to the right of slot 0, so **arrange the units left to right in slot order, about that far apart centre to centre** (a wider gap just makes the bar look slightly faster across it, a tighter one slower). Steps are 20 ms; the bar moves 0.10 radii per step (5 radii/s), so a row of 4 takes 4.18 s and one unit 1.3 s. The firmware only knows its slot and the slot count, never where the units really are, so any other arrangement gets the same left-to-right bar in each unit's own frame. The [simulator](simulator.md) shows that. Try it: `lb_sync.py sync --every 15 --duration 60 --effect wipe --slot 0 --nslots 1`.
+- **Layout (LED numbering), firmware 0.6.0+.** `--layout sketch|pnb` says which LED numbering the unit has (stock images differ; see [revisions](../hardware/revisions.md); `lb_flash.py dump` prints it). It is the top byte of `show_cfg`, so it is written with the slot and survives `resync`. A unit also keeps its layout **in flash** (`lb_flash.py set-layout NAME`, [revisions](../hardware/revisions.md)) so it is right before the first sync; `--layout` then overrides it in RAM until the next reset. With no stored record the default is `sketch`, so units set up before this existed behave as before. The `pnb` layout has a 12-LED ring (5.4 s comet) and a 4-stroke X, from `lb_scan` on pink&blue, and **no LED positions yet**, so a `pnb` unit plays the **comet** during a wipe. Older firmware ignores the byte; the host refuses `--layout` for it.
 - **Adding an effect.** Write `frames`/`render` in `lightning_bugs.ino`, append to `EFFECTS[]` with a `// <id>` comment, add the name to `EFFECT_NAMES` in `host/lb_catalog.py`; a test checks the two tables agree. Mirror it in `lightning_bugs/sim/lb_effects.js` too: `tests/test_lb_sim.py` compares every frame of every effect with the firmware.
 - The wire-format change amends 4.0 (word 34), allowed because no unit has been flashed; see [wire format](wire-format-and-compat.md).
 

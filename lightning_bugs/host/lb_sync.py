@@ -44,7 +44,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 
-from lb_catalog import CATALOG, EFFECT_NAMES, SKETCH_NAMES, encode_show, s32
+from lb_catalog import CATALOG, EFFECT_NAMES, LAYOUT_BY_NAME, SKETCH_NAMES, encode_show, s32
 from lb_compat import (HEADER_WORDS, MAGIC0, MAGIC1, Header, Unit, Unsupported,  # noqa: F401
                        describe_header as _describe_header, parse_header)
 
@@ -462,19 +462,27 @@ def assigned_slot(spec: str, blk: Block) -> tuple[int, int]:
 def show_cfg_from_args(args, prev: Block) -> int | None:
     """The show_cfg word to write: the unit's current effect/slot/nslots with any --effect/--slot/--nslots
     applied on top. None (write nothing, the unit keeps what it has) when none of them was given."""
-    effect, slot, nslots = (getattr(args, k, None) for k in ("effect", "slot", "nslots"))
+    effect, slot, nslots, layout = (getattr(args, k, None) for k in ("effect", "slot", "nslots", "layout"))
     if getattr(args, "assign", None):
         if slot is not None or nslots is not None:
             raise SyncError("--assign sets --slot and --nslots; do not give them as well")
         slot, nslots = assigned_slot(args.assign, prev)
-    if effect is None and slot is None and nslots is None:
+    if effect is None and slot is None and nslots is None and layout is None:
         return None
     cur = prev.variant("show").impl(prev) if prev.variant("show") else {"effect": 0, "slot": 0, "nslots": 0}
+    cur["layout"] = prev.variant("layout").impl(prev)["id"] if prev.variant("layout") else 0
+    if layout is not None:
+        if layout not in LAYOUT_BY_NAME:
+            raise SyncError(f"unknown layout {layout!r}; known: {', '.join(LAYOUT_BY_NAME)}")
+        if not prev.variant("layout"):
+            raise SyncError(f"this unit's firmware ({prev.version_text}) predates LED layouts (0.6.0+); flash a newer "
+                            "build first, or leave --layout out")
+        layout = LAYOUT_BY_NAME[layout]
     if effect is not None:
         if effect not in EFFECT_NAMES:
             raise SyncError(f"unknown effect {effect!r}; known: {', '.join(EFFECT_NAMES)}")
         effect = EFFECT_NAMES[effect]
-    vals = [cur[k] if v is None else v for k, v in zip(("effect", "slot", "nslots"), (effect, slot, nslots))]
+    vals = [cur[k] if v is None else v for k, v in zip(("effect", "slot", "nslots", "layout"), (effect, slot, nslots, layout))]
     if not all(0 <= v <= 255 for v in vals):
         raise SyncError("--slot and --nslots must be between 0 and 255")
     if vals[2] and vals[1] >= vals[2]:
@@ -630,7 +638,7 @@ def cmd_resync(dev: Device, args, log=print) -> dict:
             min_refine=600, horizon=1.0,
             effect=getattr(args, "effect", None), slot=getattr(args, "slot", None),
             nslots=getattr(args, "nslots", None), assign=getattr(args, "assign", None),
-            every=args.every, bpm=args.bpm if args.bpm is not None else 120.0,
+            layout=getattr(args, "layout", None), every=args.every, bpm=args.bpm if args.bpm is not None else 120.0,
             period_ms=(args.period_ms if explicit else (prev.period_us / 1000 or None)),
             epoch=(args.epoch if args.epoch is not None else prev.epoch_us / 1e6))
         return cmd_sync(dev, full, log)
@@ -719,7 +727,9 @@ def cmd_status(dev: Device, args, log=print) -> dict:
     log(f"Power: {power_text(blk)}")
     if blk.variant("show"):
         sh = blk.variant("show").impl(blk)
-        log(f"Show: {sh['name'] or 'effect ' + str(sh['effect'])}, slot {sh['slot']} of {sh['nslots'] or 'unset'}")
+        lay = blk.variant("layout").impl(blk) if blk.variant("layout") else None
+        lay_text = f", layout {lay['name'] or lay['id']}" if lay else ""
+        log(f"Show: {sh['name'] or 'effect ' + str(sh['effect'])}, slot {sh['slot']} of {sh['nslots'] or 'unset'}{lay_text}")
     if not blk.synced:
         log("Not synced." + (f" (seq {blk.seq}, ack {blk.ack_seq})" if blk.seq else ""))
         return {"synced": False}
@@ -1003,6 +1013,9 @@ def cmd_list(args):
 
 def add_show_args(p) -> None:
     p.add_argument("--effect", choices=list(EFFECT_NAMES), help="effect to play (default: keep the unit's)")
+    p.add_argument("--layout", choices=list(LAYOUT_BY_NAME),
+                   help="the unit's LED numbering (default: keep the unit's, sketch if never set). Which one a unit has: "
+                        "`lb_flash.py dump` prints it, docs/hardware/revisions.md. Firmware 0.6.0+")
     p.add_argument("--slot", type=int, help="this unit's place in the row, counting from 0 (default: keep)")
     p.add_argument("--nslots", type=int, help="how many units are in the row (default: keep)")
     p.add_argument("--assign", metavar="FILE|UID,UID,...",

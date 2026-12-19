@@ -48,6 +48,51 @@ SKETCHES = [
     Sketch(2, "lb_sweep", "LED probe: spatial sweeps under two byte-mapping hypotheses"),
 ]
 SKETCH_NAMES = {s.id: s.name for s in SKETCHES}
+
+
+# ─── LED layouts (hardware / stock-firmware revisions) ───────────────────────
+# Stock images number the LEDs differently (docs/hardware/revisions.md). A layout is one such numbering; the host writes
+# its id into show_cfg bits 24..31 (--layout) and the firmware picks its LED tables from LAYOUTS in lightning_bugs.ino.
+# `signature` is a byte run that images with this numbering contain as a table, which is how a flash dump is classified
+# (lb_images.py). tests/test_lb_layouts.py checks ids, names and signatures against the firmware and the docs.
+# To add one: firmware table, a row here, the docs page, `lb_scan`/`lb_sweep` on a unit to confirm it.
+@dataclass(frozen=True)
+class Layout:
+    id: int
+    name: str
+    what: str
+    signature: bytes          # a table that images with this numbering contain
+
+
+LAYOUTS = [
+    Layout(0, "sketch", "the third-party Pulse X sketch's numbering (canary; 14-LED ring, X logo, positions known)",
+           bytes([30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 56, 57, 58, 59])),
+    Layout(1, "pnb", "pink&blue's numbering (pnb_map.h; stock image is upstream's Jam image; 12-LED ring, 4-stroke X, no positions yet)",
+           bytes([33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 48, 47, 46])),
+]
+LAYOUT_IDS = {l.id: l.name for l in LAYOUTS}
+LAYOUT_BY_NAME = {l.name: l.id for l in LAYOUTS}
+
+# Stock images we have seen. Key: sha256 of the dump with the per-unit data page (0xF000 and up) blanked to 0xFF
+# (lb_images.masked_sha256). Value: (layout id, where it was seen).
+DATA_PAGE = 0xF000
+
+# The per-unit config record (lb_config.h): where it lives in flash and what it looks like. The firmware image must end
+# below CONFIG_ADDR (lb_flash.py checks).
+CONFIG_ADDR = 0x0800_E000
+CONFIG_MAGIC = 0x594C424C          # bytes 4C 42 4C 59, "LBLY"
+
+
+def config_record(layout_id: int) -> bytes:
+    """The 16 bytes `lb_flash.py set-layout` writes at CONFIG_ADDR."""
+    import struct
+    return struct.pack("<IIII", CONFIG_MAGIC, layout_id, ~layout_id & 0xFFFFFFFF, 0)
+KNOWN_IMAGES = {
+    "c71b0e3dbe9738a7957daed0dfbe5e94abeb299a8b33b1c1df097dd23ba2acaf":
+        (1, "upstream's Jam image (the upstream backup_flash.bin; pink&blue)"),
+    "aff8d5a694cab3ac0e764f176485a4e6ad177315cccf93149489569cb09d1900":
+        (0, "stock image B (Blackberry Blueberry, Strawberry B-Burst)"),
+}
 NO_TEMP = -(1 << 31)                     # LB_NO_TEMP in lb_sync.h
 
 
@@ -108,8 +153,14 @@ def decode_show_v1(blk) -> dict:
     return {"effect": effect, "name": name, "slot": (w >> 8) & 0xFF, "nslots": (w >> 16) & 0xFF}
 
 
-def encode_show(effect: int, slot: int, nslots: int) -> int:
-    return effect | (slot << 8) | (nslots << 16)
+def decode_layout_v1(blk) -> dict:
+    """Which LED numbering the firmware uses for this unit (show_cfg bits 24..31; firmware 0.6.0+)."""
+    i = (blk.show_cfg >> 24) & 0xFF
+    return {"id": i, "name": LAYOUT_IDS.get(i)}
+
+
+def encode_show(effect: int, slot: int, nslots: int, layout: int = 0) -> int:
+    return effect | (slot << 8) | (nslots << 16) | (layout << 24)
 
 
 def decode_identity_v1(blk) -> bytes:
@@ -128,6 +179,8 @@ FEATURES = [
         Variant("v1", Fields("uid0", "uid1", "uid2", "uid3"), decode_identity_v1),)),
     Feature("show", doc="which effect the unit plays and its slot in a row of units", variants=(
         Variant("v1", Fields("show_cfg"), decode_show_v1),)),
+    Feature("layout", doc="which LED numbering the unit uses", variants=(
+        Variant("v1", Fields("show_cfg") & Firmware(min=(0, 6, 0)), decode_layout_v1),)),
     # A recomputed temperature would be added in FRONT as, say,
     #   Variant("v2", Fields(...) & Firmware(min=(0, 6, 0)), decode_temperature_v2),
     # and a board with a different sensor gets a marker Trait plus a variant requiring HasTrait(...).
@@ -148,9 +201,9 @@ FEATURES.append(Feature("writable", doc="the connection can write to the unit (S
 # degrade: the command runs and says what it could not record.
 COMMANDS = {
     "info":    CommandNeeds(),
-    "status":  CommandNeeds(required=("clock_sync",), optional=("identity", "temperature", "power", "show")),
-    "sync":    CommandNeeds(required=("clock_sync", "writable"), optional=("identity", "temperature", "power", "show")),
-    "resync":  CommandNeeds(required=("clock_sync", "writable"), optional=("identity", "temperature", "power", "show")),
+    "status":  CommandNeeds(required=("clock_sync",), optional=("identity", "temperature", "power", "show", "layout")),
+    "sync":    CommandNeeds(required=("clock_sync", "writable"), optional=("identity", "temperature", "power", "show", "layout")),
+    "resync":  CommandNeeds(required=("clock_sync", "writable"), optional=("identity", "temperature", "power", "show", "layout")),
     "hold":    CommandNeeds(required=("hold", "writable")),
     "release": CommandNeeds(required=("hold", "writable")),
 }
@@ -171,7 +224,7 @@ TRANSPORTS = [
 # statics; tools/lb_stack.py checks the firmware's worst-case chain against it, and its tests check
 # this number against the linker's. A model with less RAM gets its own chip trait.
 PY32F030X8 = Trait("py32f030x8", ram_bytes=8 * 1024, max_stack_bytes=768)
-CORE = Trait("core", capabilities=("clock_sync", "hold", "identity", "show"), transports=("swd",))
+CORE = Trait("core", capabilities=("clock_sync", "hold", "identity", "show", "layout"), transports=("swd",))
 DIE_TEMP = Trait("die-temp", capabilities=("temperature",))
 BATTERY_SENSE = Trait("battery-sense", capabilities=("power",))
 

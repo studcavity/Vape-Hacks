@@ -31,7 +31,7 @@ through space: LEDs on the curved sides are foreshortened or face away from the 
 - `wipeRender` in `firmware/lightning_bugs/lightning_bugs.ino` uses `SKP_U[i] + slot * WIPE_PITCH` (`WIPE_PITCH` 520 = 5.2 radii centre to centre, `WIPE_SPEED` 10, `WIPE_TAIL` 70, `WIPE_LEAD` 6, 20 ms steps).
 - `lightning_bugs/sim/lb_effects.js` mirrors every effect with identical integer maths; `tools/gen_sim.py` generates `sim/lb_data.js` and `sim/lb_sim.html` from the CSV and the firmware headers; `tests/test_lb_sim.py` compares every frame of every effect against the firmware compiled natively (`tests/fake_arduino/effects_driver.cpp ... dump`). Needs `node` and `g++` (`sudo apt-get install nodejs`).
 - The simulator was checked once in headless Chromium (Playwright in a throwaway venv outside the repo); there is no UI test in the suite.
-- Related design: [Hardware and stock-firmware revisions](../hardware/revisions.md). The LED numbering differs between stock images (S and J); this plan is written for **S-numbered** units (the canary Orange and Blackberry Blueberry). J-numbered units (pink&blue) have no positions at all yet.
+- Related design: [Hardware and stock-firmware revisions](../hardware/revisions.md). The LED numbering differs between stock images (S and J); this plan is written for **S-numbered** units (the canary Orange and Blackberry Blueberry). `pnb`-layout units (pink&blue) have no positions at all yet.
 
 # Inputs needed from the owner (not yet provided)
 

@@ -8,7 +8,7 @@
   :root { color-scheme: dark; --bg:#0b0f14; --panel:#121923; --line:#243040; --text:#d8e2ee; --dim:#8497ad; --accent:#5ab0ff; --ok:#6fdc8c; --warn:#f0b24a; }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  .app { display: grid; grid-template-columns: 1fr 360px; height: 100%; }
+  .app { display: grid; grid-template-columns: 1fr 430px; height: 100%; }
   .stage { position: relative; min-width: 0; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
   canvas.dragging { cursor: grabbing; }
@@ -35,6 +35,7 @@
   td { padding: 2px 2px; }
   td input, td select { padding: 2px 4px; font-size: 12px; }
   td select { min-width: 58px; }
+  td input[type=number] { width: 62px; }
   td.slot { color: var(--accent); font-weight: 600; width: 22px; }
   td.btns { white-space: nowrap; text-align: right; }
   td.btns button { padding: 0 6px; font-size: 12px; }
@@ -91,7 +92,7 @@
       <button id="fit">Fit view</button>
     </div>
     <div id="layoutnote"></div>
-    <table id="units"><thead><tr><th>slot</th><th>x</th><th>y</th><th>rot</th><th></th></tr></thead><tbody></tbody></table>
+    <table id="units"><thead><tr><th>slot</th><th>layout</th><th>x</th><th>y</th><th>rot</th><th></th></tr></thead><tbody></tbody></table>
 
     <p class="foot">
       The firmware gives each unit only a <b>slot</b> and the <b>number of slots</b>. This page does exactly that: every frame comes from
@@ -129,13 +130,13 @@
   function presetUnits(kind, n) {
     const us = [];
     for (let i = 0; i < n; i++) {
-      if (kind === "row")  us.push({ x: i * PITCH, y: 0, rot: 0 });
-      if (kind === "wide") us.push({ x: i * PITCH * 1.35, y: 0, rot: 0 });
-      if (kind === "col")  us.push({ x: 0, y: i * 4.8, rot: 0 });
-      if (kind === "flip") us.push({ x: i * PITCH, y: 0, rot: i % 2 ? 180 : 0 });
-      if (kind === "grid") { const cols = Math.ceil(Math.sqrt(n)); us.push({ x: (i % cols) * PITCH, y: Math.floor(i / cols) * 4.8, rot: 0 }); }
+      if (kind === "row")  us.push({ x: i * PITCH, y: 0, rot: 0, layout: 0 });
+      if (kind === "wide") us.push({ x: i * PITCH * 1.35, y: 0, rot: 0, layout: 0 });
+      if (kind === "col")  us.push({ x: 0, y: i * 4.8, rot: 0, layout: 0 });
+      if (kind === "flip") us.push({ x: i * PITCH, y: 0, rot: i % 2 ? 180 : 0, layout: 0 });
+      if (kind === "grid") { const cols = Math.ceil(Math.sqrt(n)); us.push({ x: (i % cols) * PITCH, y: Math.floor(i / cols) * 4.8, rot: 0, layout: 0 }); }
       if (kind === "ring") { const R = Math.max(6, 1.5 * n * PITCH / (2 * Math.PI)); const a = 2 * Math.PI * i / n - Math.PI / 2;
-                             us.push({ x: R * Math.cos(a), y: R * Math.sin(a), rot: 0 }); }
+                             us.push({ x: R * Math.cos(a), y: R * Math.sin(a), rot: 0, layout: 0 }); }
     }
     return us;
   }
@@ -169,9 +170,14 @@
 
   // ── timeline ──────────────────────────────────────────────────────────────
   function timeline() {
-    const e = E.effects[S.effect], n = S.units.length || 1;
-    const frames = e.frames(n), showMs = frames * e.stepMs;
-    return { e, n, frames, showMs, cycleMs: showMs + S.gapMs };
+    const n = S.units.length || 1;
+    // Units may differ (a layout without positions plays the comet during a wipe), so the show lasts as long as the longest.
+    const per = (S.units.length ? S.units : [{ layout: 0 }]).map((un) => {
+      const stepMs = E.stepMsOf(S.effect, un.layout), frames = E.framesOf(S.effect, n, un.layout);
+      return { stepMs, frames, showMs: frames * stepMs };
+    });
+    const longest = per.reduce((a, b) => (b.showMs > a.showMs ? b : a));
+    return { e: { stepMs: longest.stepMs }, n, frames: longest.frames, showMs: longest.showMs, per, cycleMs: longest.showMs + S.gapMs };
   }
   function updateShow() {
     const tl = timeline();
@@ -190,6 +196,8 @@
       html = isRow
         ? `<div class="note ok">Slots run left to right at about the firmware's pitch, so the wipe crosses the row as one bar.</div>`
         : `<div class="note warn">Not a left-to-right row at ${PITCH.toFixed(1)} radii. The firmware only knows slot numbers, so each unit still draws the bar as if it sat at <code>slot × ${PITCH.toFixed(1)}</code> to the right of slot 0, along its own left-to-right axis. That is what you see here.</div>`;
+      const noPos = S.units.map((u, i) => (E.layouts[u.layout].positions ? -1 : i)).filter((i) => i >= 0);
+      if (noPos.length) html += `<div class="note warn">Slot${noPos.length > 1 ? "s" : ""} ${noPos.join(", ")} ${noPos.length > 1 ? "have" : "has"} a layout without LED positions, so ${noPos.length > 1 ? "they play" : "it plays"} the comet instead of the wipe (as the firmware does).</div>`;
     } else if (S.effect === "chaser" && n > 1) {
       html = `<div class="note">The chaser follows slot order only; position does not matter.</div>`;
     }
@@ -206,7 +214,11 @@
   function currentFrames() {
     const tl = timeline();
     const k = S.t < tl.showMs ? Math.floor(S.t / tl.e.stepMs) : -1;
-    return { tl, k, frames: S.units.map((_, slot) => E.frame(S.effect, k, slot, tl.n)) };
+    const frames = S.units.map((un, slot) => {
+      const p = tl.per[slot], ku = S.t < p.showMs ? Math.floor(S.t / p.stepMs) : -1;
+      return E.frame(S.effect, ku, slot, tl.n, un.layout);
+    });
+    return { tl, k, frames };
   }
   function draw() {
     const W = cv.clientWidth, H = cv.clientHeight;
@@ -227,17 +239,27 @@
       // LEDs
       const f = frames[slot];
       const r0 = Math.max(1.1, sc * 0.045);
-      for (let i = 0; i < 144; i++) {
-        const [x, y] = toScreen(...toWorld(un, D.u[i] / 100, D.v[i] / 100));
-        const blue = BLUE.has(D.region[i]);
-        const v = f[i];
-        if (v === 0) { ctx.fillStyle = blue ? "rgba(90,150,230,.2)" : "rgba(110,200,120,.22)"; ctx.beginPath(); ctx.arc(x, y, r0 * 0.8, 0, 6.2832); ctx.fill(); continue; }
+      const led = (x, y, v, blue) => {
+        if (v === 0) { ctx.fillStyle = blue ? "rgba(90,150,230,.2)" : "rgba(110,200,120,.22)"; ctx.beginPath(); ctx.arc(x, y, r0 * 0.8, 0, 6.2832); ctx.fill(); return; }
         const a = Math.pow(v / 255, 0.75);
         const rgb = blue ? "90,170,255" : "130,255,110";
         const g = ctx.createRadialGradient(x, y, 0, x, y, r0 * 4.2);
         g.addColorStop(0, `rgba(${rgb},${(0.85 * a).toFixed(3)})`); g.addColorStop(1, `rgba(${rgb},0)`);
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r0 * 4.2, 0, 6.2832); ctx.fill();
         ctx.fillStyle = `rgba(${blue ? "200,230,255" : "225,255,215"},${a.toFixed(3)})`; ctx.beginPath(); ctx.arc(x, y, r0 * 1.15, 0, 6.2832); ctx.fill();
+      };
+      const Ls = E.layouts[un.layout];
+      if (Ls.positions) {
+        for (let i = 0; i < 144; i++) led(...toScreen(...toWorld(un, D.u[i] / 100, D.v[i] / 100)), f[i], BLUE.has(D.region[i]));
+      } else {
+        // We know this numbering's ring order and its centre cluster, not where its other LEDs are: draw only those,
+        // schematically (ring clockwise from the top, centre in a small circle), and say so.
+        const n = Ls.ring.length;
+        Ls.ring.forEach((b, j) => { const a = -Math.PI / 2 + 2 * Math.PI * j / n; led(...toScreen(...toWorld(un, Math.cos(a), Math.sin(a))), f[b], false); });
+        Ls.center.forEach((b, j) => { const a = -Math.PI / 2 + 2 * Math.PI * j / Ls.center.length; led(...toScreen(...toWorld(un, 0.3 * Math.cos(a), 0.3 * Math.sin(a))), f[b], true); });
+        const [cx, cy] = toScreen(...toWorld(un, 0, BOX.v1 - 0.25));
+        ctx.fillStyle = "#8497ad"; ctx.font = `${Math.max(9, Math.min(12, sc * 0.2))}px system-ui, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(`layout ${Ls.name}: schematic, positions unknown`, cx, cy);
       }
     });
     $("hud").textContent = k >= 0 ? `step ${k + 1} / ${tl.frames}   t = ${(S.t / 1000).toFixed(2)} s` : `dark: next show in ${((tl.cycleMs - S.t) / 1000).toFixed(1)} s`;
@@ -259,6 +281,7 @@
     S.units.forEach((un, i) => {
       const tr = document.createElement("tr");
       tr.innerHTML = `<td class="slot">${i}</td>
+        <td><select data-k="layout" data-i="${i}" title="LED numbering of this unit's stock image">${E.layouts.map((l, li) => `<option value="${li}" ${li === un.layout ? "selected" : ""}>${l.name}</option>`).join("")}</select></td>
         <td><input type="number" step="0.1" value="${un.x.toFixed(2)}" data-k="x" data-i="${i}"></td>
         <td><input type="number" step="0.1" value="${un.y.toFixed(2)}" data-k="y" data-i="${i}"></td>
         <td><select data-k="rot" data-i="${i}">${[0, 90, 180, 270].map((r) => `<option ${r === un.rot ? "selected" : ""}>${r}</option>`).join("")}</select></td>
@@ -271,6 +294,7 @@
   }
   $("units").addEventListener("input", (e) => {
     const t = e.target, i = +t.dataset.i, k = t.dataset.k;
+    if (k === "layout" && S.units[i]) { S.units[i].layout = parseInt(t.value, 10) || 0; updateShow(); return; }
     if (k && S.units[i]) { S.units[i][k] = parseFloat(t.value) || 0; layoutNote(); }
   });
   $("units").addEventListener("click", (e) => {
@@ -296,8 +320,8 @@
   });
   $("apply").addEventListener("click", () => setUnits(presetUnits($("preset").value, Math.max(1, Math.min(16, parseInt($("count").value, 10) || 1)))));
   $("add").addEventListener("click", () => {
-    const last = S.units[S.units.length - 1] || { x: -PITCH, y: 0, rot: 0 };
-    if (S.units.length < 16) S.units.push({ x: last.x + PITCH, y: last.y, rot: last.rot });
+    const last = S.units[S.units.length - 1] || { x: -PITCH, y: 0, rot: 0, layout: 0 };
+    if (S.units.length < 16) S.units.push({ x: last.x + PITCH, y: last.y, rot: last.rot, layout: last.layout });
     renderTable(); updateShow();
   });
   $("sort").addEventListener("click", () => { S.units.sort((a, b) => a.x - b.x); renderTable(); updateShow(); });

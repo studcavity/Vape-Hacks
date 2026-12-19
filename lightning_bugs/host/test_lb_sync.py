@@ -339,6 +339,47 @@ class ShowConfigTests(unittest.TestCase):
         lb.cmd_resync(dev, resync_args(slot=3), log=lambda *a: None)          # change only the slot
         self.assertEqual(self.show(dev), {"effect": 1, "name": "chaser", "slot": 3, "nslots": 5})
 
+    def make_new(self):
+        clock = FakeClock()
+        tgt = FakeTarget(clock, 0, random.Random(5), fw=(0, 6, 0))
+        return clock, tgt, lb.Device(tgt, clock)
+
+    def layout(self, dev):
+        blk = dev.read_block()
+        return blk.variant("layout").impl(blk)
+
+    def test_sync_writes_the_led_layout_next_to_the_show(self):
+        clock, tgt, dev = self.make_new()
+        lb.cmd_sync(dev, sync_args(duration=60, effect="wipe", slot=1, nslots=3, layout="pnb"), log=lambda *a: None)
+        self.assertEqual(self.layout(dev), {"id": 1, "name": "pnb"})
+        self.assertEqual(self.show(dev), {"effect": 2, "name": "wipe", "slot": 1, "nslots": 3})
+
+    def test_layout_is_kept_when_not_given_and_changed_on_its_own(self):
+        clock, tgt, dev = self.make_new()
+        lb.cmd_sync(dev, sync_args(duration=60, effect="comet", layout="pnb"), log=lambda *a: None)
+        clock.sleep(700)
+        lb.cmd_resync(dev, resync_args(slot=2, nslots=4), log=lambda *a: None)       # no --layout: keep
+        self.assertEqual(self.layout(dev)["name"], "pnb")
+        clock.sleep(700)
+        lb.cmd_resync(dev, resync_args(layout="sketch"), log=lambda *a: None)         # only the layout
+        self.assertEqual(self.layout(dev)["name"], "sketch")
+        self.assertEqual((self.show(dev)["slot"], self.show(dev)["nslots"]), (2, 4))
+
+    def test_layout_is_refused_on_firmware_that_predates_it_and_for_unknown_names(self):
+        clock, tgt, dev = self.make()                                  # firmware 0.4.0
+        with self.assertRaises(lb.SyncError):
+            lb.cmd_sync(dev, sync_args(duration=60, layout="pnb"), log=lambda *a: None)
+        clock, tgt, dev = self.make_new()
+        with self.assertRaises(lb.SyncError):
+            lb.cmd_sync(dev, sync_args(duration=60, layout="octagon"), log=lambda *a: None)
+
+    def test_status_names_the_layout(self):
+        clock, tgt, dev = self.make_new()
+        lb.cmd_sync(dev, sync_args(duration=60, effect="comet", layout="pnb"), log=lambda *a: None)
+        out = []
+        lb.cmd_status(dev, argparse.Namespace(samples=2), log=out.append)
+        self.assertTrue(any("layout pnb" in line for line in out), out)
+
     def test_slot_must_be_inside_the_row_and_effect_known(self):
         clock, tgt, dev = self.make()
         for kw in (dict(effect="chaser", slot=5, nslots=5), dict(effect="strobe")):

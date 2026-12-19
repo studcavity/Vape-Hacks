@@ -32,14 +32,14 @@ def firmware_exe(tmp_path_factory):
 EFFECTS = {"comet": 0, "chaser": 1, "wipe": 2}
 
 
-def js_frames(name, nslots):
+def js_frames(name, nslots, layout=0):
     script = (
         f"const D=require({json.dumps(str(SIM / 'lb_data.js'))});"
         f"const E=require({json.dumps(str(SIM / 'lb_effects.js'))}).create(D);"
-        f"const n={nslots},e=E.effects[{json.dumps(name)}];"
-        "const out={frames:e.frames(n),stepMs:e.stepMs,f:{}};"
+        f"const n={nslots},L={layout},nm={json.dumps(name)};"
+        "const out={frames:E.framesOf(nm,n,L),stepMs:E.stepMsOf(nm,L),f:{}};"
         "for(let s=0;s<(n||1);s++)for(let k=0;k<out.frames;k++)out.f[s+','+k]=Array.from(E.frame("
-        f"{json.dumps(name)},k,s,n));"
+        "nm,k,s,n,L));"
         "console.log(JSON.stringify(out));"
     )
     return json.loads(subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True).stdout)
@@ -48,14 +48,15 @@ def js_frames(name, nslots):
 @needs_node
 @pytest.mark.parametrize("name", EFFECTS)
 @pytest.mark.parametrize("nslots", [1, 3, 6])
-def test_sim_effect_matches_the_firmware_frame_for_frame(firmware_exe, name, nslots):
-    step_ms, frames, _ = render(firmware_exe, EFFECTS[name], nslots)
-    sim = js_frames(name, nslots)
+@pytest.mark.parametrize("layout", [0, 1])
+def test_sim_effect_matches_the_firmware_frame_for_frame(firmware_exe, name, nslots, layout):
+    step_ms, frames, _ = render(firmware_exe, EFFECTS[name], nslots, layout)
+    sim = js_frames(name, nslots, layout)
     assert (sim["stepMs"], sim["frames"]) == (step_ms, frames)
-    fw = dump_frames(firmware_exe, EFFECTS[name], nslots)
+    fw = dump_frames(firmware_exe, EFFECTS[name], nslots, layout)
     assert len(fw) == nslots * frames
     for (slot, k), values in fw.items():
-        assert sim["f"][f"{slot},{k}"] == values, f"{name} n={nslots} slot {slot} step {k}"
+        assert sim["f"][f"{slot},{k}"] == values, f"{name} n={nslots} layout {layout} slot {slot} step {k}"
 
 
 @needs_node

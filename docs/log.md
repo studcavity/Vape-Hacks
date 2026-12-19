@@ -1,5 +1,14 @@
 ## 2026-12-19
 
+- Blue Rancher: could not be dumped yet (wiggly USB-C port; woken only by the power cable then swapped for the harness). Orange confirmed the probe and harness are fine. Procedure for cable-woken units added to `tooling/swd-wiring.md`.
+- Strawberry B-Burst (`09-5c438500`) flashed with 0.6.0 and synced as slot 1 of 3 (wipe). Row: Orange 0, Strawberry 1, Blackberry Blueberry 2.
+- Dumped Strawberry B-Burst (same stock image as Blackberry Blueberry; owner holds a verified copy). Its slide switch no longer wakes it: wake with the USB cable.
+- pink&blue restored to its stock firmware from the verified dump (read-back byte-identical). Blackberry Blueberry's `sketch` layout confirmed by eye. pink&blue's bytes 105 to 143 are all on the right.
+- Rolled firmware 0.6.0 (build 8ea67d6c) out to all three units; pink&blue was the canary for it. Orange's quick-sync rate varies a lot between runs (+254 to +2441 ppm).
+- A unit's layout is now stored in its own flash config sector (`lb_flash.py set-layout`, firmware reads `lb_config.h` first thing), so the pre-sync blink and boot spinner light the right LEDs; the pnb ring is listed clockwise (its bytes run counterclockwise).
+- pink&blue run with `lb_sweep` (J band): digits, bolt, droplet, centre match upstream; the ring table does not. `lb_scan` flashed to map it byte by byte.
+- Renamed the second layout `jam` -> `pnb` (pink&blue): its identity (repackaged Jam or a third revision) is unknown.
+- Firmware 0.6.0: LED layouts (`sketch`, `pnb`) selected at sync time (`--layout`, `show_cfg` bits 24..31); `lb_flash.py dump` classifies the stock image, `classify FILE` does it offline; registry in `lb_catalog.py`, doc in `hardware/revisions.md`.
 - Wrote `lightning-bugs/plan-curved-geometry.md`, a plan for modelling the vape's wrapped display (not started).
 - Compared the stock dumps: pink&blue is upstream's Jam image (LED numbering J), Blackberry Blueberry is a different image with the sketch numbering (S). New `hardware/revisions.md`.
 - `tooling/swd-wiring.md`: reversing the USB-C harness is the first thing to try when a unit stops answering SWD.

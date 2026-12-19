@@ -39,8 +39,8 @@ def effects_exe(tmp_path_factory):
     return exe
 
 
-def render(exe, effect, nslots):
-    out = subprocess.run([str(exe), str(effect), str(nslots)], capture_output=True, text=True, check=True).stdout.split("\n")
+def render(exe, effect, nslots, layout=0):
+    out = subprocess.run([str(exe), str(effect), str(nslots), str(layout)], capture_output=True, text=True, check=True).stdout.split("\n")
     head = dict(kv.split("=") for kv in out[0].split())
     rows = [tuple(map(int, line.split())) for line in out[1:] if line and not line.startswith(("bytes=", "frame "))]      # (k, slot, lit LEDs, brightest)
     return int(head["step_ms"]), int(head["frames"]), rows
@@ -86,9 +86,9 @@ def test_the_show_draws_only_the_halo_ring_and_the_x_logo(effects_exe, effect, n
 
 
 # ─── wipe ────────────────────────────────────────────────────────────────────
-def dump_frames(exe, effect, nslots):
+def dump_frames(exe, effect, nslots, layout=0):
     """{(slot, k): [144 brightness values]} from the sketch's own render()."""
-    out = subprocess.run([str(exe), str(effect), str(nslots), "dump"], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run([str(exe), str(effect), str(nslots), str(layout), "dump"], capture_output=True, text=True, check=True).stdout
     frames = {}
     for line in out.split("\n"):
         if line.startswith("frame "):
@@ -152,3 +152,39 @@ def test_wipe_ends_dark_and_has_a_fading_tail(effects_exe):
     assert not any(frames[(s, total - 1)][i] == 255 for s in range(n) for i in range(144)), "the head has left"
     mid = frames[(0, 40)]
     assert 255 in mid and any(0 < v < 255 for v in mid), "bright head plus a graded tail"
+
+
+# ─── layouts (LED numbering chosen at sync time) ─────────────────────────────
+PNB_RING = list(range(33, 45))            # the pnb layout (pink&blue): 12-LED ring, bytes 33..44
+PNB_CENTRE = [45, 46, 47, 48]            # and a 4-stroke X
+
+
+def touched(exe, effect, nslots, layout):
+    out = subprocess.run([str(exe), str(effect), str(nslots), str(layout)], capture_output=True, text=True, check=True).stdout
+    line = next(l for l in out.split("\n") if l.startswith("bytes="))
+    return sorted(int(x) for x in line[6:].split(",")) if line[6:] else []
+
+
+def test_pnb_layout_comet_is_a_12_led_ring_for_5_4_s(effects_exe):
+    step_ms, frames, _ = render(effects_exe, 0, 0, 1)
+    assert (step_ms, frames, step_ms * frames) == (50, 108, 5400)
+
+
+def test_pnb_layout_draws_only_its_ring_and_x_bytes(effects_exe):
+    for effect in (0, 1):
+        assert touched(effects_exe, effect, 3, 1) == sorted(PNB_RING + PNB_CENTRE)
+
+
+def test_sketch_layout_is_unchanged_by_the_layout_argument(effects_exe):
+    assert render(effects_exe, 0, 0, 0) == render(effects_exe, 0, 0)
+    assert touched(effects_exe, 0, 0, 0) == sorted(set(range(16, 28)) | set(range(30, 40)) | set(range(56, 60)))
+
+
+def test_an_unknown_layout_id_means_the_sketch_layout(effects_exe):
+    assert dump_frames(effects_exe, 0, 1, 77) == dump_frames(effects_exe, 0, 1, 0)
+
+
+def test_a_layout_without_positions_plays_the_comet_instead_of_the_wipe(effects_exe):
+    assert dump_frames(effects_exe, WIPE, 3, 1) == dump_frames(effects_exe, 0, 3, 1)
+    assert render(effects_exe, WIPE, 3, 1)[:2] == (50, 108)
+    assert render(effects_exe, WIPE, 3, 0)[0] == 20, "the sketch layout still wipes"

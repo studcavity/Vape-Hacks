@@ -10,6 +10,7 @@ import sys
 
 import pytest
 
+import lb_catalog
 import lb_flash
 
 pytestmark = pytest.mark.integration
@@ -811,3 +812,55 @@ def test_unknown_sketch_is_refused_and_a_path_is_not_accepted(tree):
 def test_cli_check_passes_on_the_probe_sketches(tree, name):
     r = cli(tree, "--sketch", name, "check")
     assert r.returncode == 0 and "source safety check: ok" in r.stdout, r.stdout + r.stderr
+
+
+# ─── set-layout: the unit's LED layout in its own flash sector ───────────────
+def set_layout_args(layout="pnb", yes=True, wait=0.0, probe=None):
+    return argparse.Namespace(layout=layout, yes=yes, wait=wait, probe=probe, target="py32f030x8", frequency=500_000)
+
+
+def stub_readback(monkeypatch, record):
+    ws = [int.from_bytes(record[i:i + 4], "little") for i in range(0, 16, 4)]
+    monkeypatch.setattr(lb_flash, "with_target", lambda args, fn, what="flash", extra_options=None: ws)
+
+
+def test_set_layout_writes_the_record_to_the_config_sector_only(flasher, monkeypatch):
+    stub_readback(monkeypatch, lb_catalog.config_record(1))
+    lb_flash.cmd_set_layout(set_layout_args("pnb"))
+    (flash,) = pyocd_calls(flasher, "flash")
+    assert flash[flash.index("--base-address") + 1] == f"0x{lb_catalog.CONFIG_ADDR:08x}"
+    assert not any(c[0] == "arduino-cli" for c in flasher.calls()), "must not build or touch the firmware"
+    assert (flasher.tree / "build" / "unit_config.bin").read_bytes() == lb_catalog.config_record(1)
+
+
+def test_set_layout_refuses_an_unknown_layout_and_writes_nothing(flasher):
+    with pytest.raises(lb_flash.Fail, match="unknown layout"):
+        lb_flash.cmd_set_layout(set_layout_args("octagon"))
+    assert not pyocd_calls(flasher, "flash")
+
+
+def test_set_layout_fails_loudly_if_the_read_back_differs(flasher, monkeypatch):
+    stub_readback(monkeypatch, lb_catalog.config_record(0))                  # the unit still reads layout 0
+    with pytest.raises(lb_flash.Fail, match="read back"):
+        lb_flash.cmd_set_layout(set_layout_args("pnb"))
+
+
+def test_set_layout_asks_first_unless_told_not_to(flasher, monkeypatch):
+    monkeypatch.setattr("builtins.input", lambda prompt="": "n")
+    with pytest.raises(lb_flash.Fail, match="aborted"):
+        lb_flash.cmd_set_layout(set_layout_args("pnb", yes=False))
+    assert not pyocd_calls(flasher, "flash")
+
+
+def test_set_layout_is_a_cli_subcommand(tree):
+    r = cli(tree, "set-layout", "--help")
+    assert r.returncode == 0 and "LAYOUT" in r.stdout
+
+
+def test_a_firmware_image_that_reaches_the_config_sector_is_refused(tmp_path):
+    big = tmp_path / "big.bin"
+    big.write_bytes(bytes(lb_catalog.CONFIG_ADDR - lb_flash.FLASH_BASE + 1))
+    assert any("config sector" in p for p in lb_flash.check_binary(None, big))
+    ok = tmp_path / "ok.bin"
+    ok.write_bytes(bytes(lb_catalog.CONFIG_ADDR - lb_flash.FLASH_BASE))
+    assert not any("config sector" in p for p in lb_flash.check_binary(None, ok))

@@ -32,14 +32,19 @@ def build_data() -> str:
     ino = (FW / "lightning_bugs.ino").read_text()
     consts = {n: int(re.search(r"^#define\s+%s\s+(\d+)" % n, ino, re.M).group(1)) for n in CONSTS}
     pm = (FW / "pulsex_map.h").read_text()
+    mm = (FW / "matrix_map.h").read_text()
+    jm = (FW / "pnb_map.h").read_text()
     data = {
         "u": [round(float(r["u"]) * 100) for r in rows],
         "v": [round(float(r["v"]) * 100) for r in rows],
         "region": [r["region"] for r in rows],
         "confidence": [r["confidence"] for r in rows],
-        "ring": c_array(pm, "LB_RING"),
-        "center": c_array(pm, "LB_CENTER"),
-        "breathe": c_array((FW / "matrix_map.h").read_text(), "BREATHE_TABLE"),
+        "breathe": c_array(mm, "BREATHE_TABLE"),
+        # index = layout id (LAYOUTS in lightning_bugs.ino, LAYOUTS in lb_catalog.py): sketch, pnb
+        "layouts": [
+            {"name": "sketch", "ring": c_array(pm, "LB_RING"), "center": c_array(pm, "LB_CENTER"), "positions": True},
+            {"name": "pnb", "ring": c_array(jm, "LB_PNB_RING"), "center": c_array(jm, "LB_PNB_CENTER"), "positions": False},
+        ],
         "consts": consts,
     }
     assert len(data["breathe"]) == 256
