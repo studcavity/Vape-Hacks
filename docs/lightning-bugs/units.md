@@ -17,9 +17,9 @@ All three units are regular **Geek Bar Pulse X** (not the Pulse X **Jam** that t
 
 | Name (owner's) | Short UID | Model | State |
 |---|---|---|---|
-| Orange Fucking Fab | `18-54bdc600` | Pulse X | **The canary.** Wired for SWD; a flash backup exists (owner holds it). Has run `lb_scan`, `lb_sweep`, the light show 0.4.1 and 0.5.0 (comet and wipe watched and correct). Slot 0 of 3. |
-| pink&blue | `0c-567f4f00` | Pulse X | Not used before as far as the repo records. Flashed with 0.5.0 (build `813846fc`) on 2026-12-19; slot 1 of 3. **Stock flash dumped 2026-12-19** (65536 B, 2 identical reads, sha256 `91211743388da5ecb9edbd8d8b239a64c6220306d895559ef5658e36eec09298`, connected on poll attempt 65). Copy held by the owner, checksum verified. |
-| Blackberry Blueberry | `0d-59b10b01` | Pulse X | Not used before as far as the repo records. Flashed with 0.5.0 (build `813846fc`) on 2026-12-19; slot 2 of 3. **Stock flash dumped 2026-12-19** (65536 B, 2 identical reads, sha256 `fb84bcc8dd996d130bdf88c025597d1b8f752b5d818dd93deda7872beab1f582`, poll attempt 513). Copy held by the owner, checksum verified. |
+| Orange Fucking Fab | `18-54bdc600` | Pulse X | **The canary.** Wired for SWD; a flash backup exists (owner holds it). Has run `lb_scan`, `lb_sweep`, the light show 0.4.1 and 0.5.0 (comet and wipe watched and correct). Slot 0 of 3. Sketch-numbering family. |
+| pink&blue | `0c-567f4f00` | Pulse X (its stock image is upstream's *Jam* image, see [revisions](../hardware/revisions.md)) | Not used before as far as the repo records. Flashed with 0.5.0 (build `813846fc`) on 2026-12-19; slot 1 of 3. **Stock flash dumped 2026-12-19** (65536 B, 2 identical reads, sha256 `91211743388da5ecb9edbd8d8b239a64c6220306d895559ef5658e36eec09298`, connected on poll attempt 65). Copy held by the owner, checksum verified. |
+| Blackberry Blueberry | `0d-59b10b01` | Pulse X (sketch-numbering image) | Not used before as far as the repo records. Flashed with 0.5.0 (build `813846fc`) on 2026-12-19; slot 2 of 3. **Stock flash dumped 2026-12-19** (65536 B, 2 identical reads, sha256 `fb84bcc8dd996d130bdf88c025597d1b8f752b5d818dd93deda7872beab1f582`, poll attempt 513). Copy held by the owner, checksum verified. |
 
 **Row order for the wipe (owner, 2026-12-19), left to right = slot:** 0 Orange Fucking Fab, 1 pink&blue, 2 Blackberry Blueberry (`--nslots 3`, about 5.2 halo radii centre to centre).
 
@@ -42,3 +42,5 @@ The dumps live outside this repo (`backups/*.bin` is git-ignored and the sandbox
 
 [^owner]: Owner's statement of models and names
 [^flash-py]: lb_flash.py (canary-first policy, .lb_canary.json)
+
+**Known problem:** pink&blue's LEDs look disordered under the show because it is J-numbered and the show draws S numbering; see [revisions](../hardware/revisions.md).
