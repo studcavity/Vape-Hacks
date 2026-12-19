@@ -59,6 +59,8 @@ lightning_bugs/
     └── matrix_map.h        LED map (copied from the main firmware)
 ```
 
+`firmware/lb_scan`, `firmware/lb_sweep` and `firmware/lb_probe_common` are canary-only LED-mapping probes, built with `lb_flash.py --sketch NAME`; see [LED mapping probes](../docs/tooling/led-probe-firmware.md).
+
 ## How sync works
 
 1. The firmware keeps a small **sync block** in RAM, tagged with a magic number. `lb_sync.py` attaches over SWD in `attach` mode (no halt, no reset, `auto_unlock` off so it can never mass-erase) and finds the block by scanning RAM, so its address can change between builds.

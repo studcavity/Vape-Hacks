@@ -8,9 +8,12 @@
  */
 #pragma once
 
+// A sketch that is not the light show (the LED-mapping probes) defines its own version before including this.
+#ifndef LB_FW_MAJOR
 #define LB_FW_MAJOR 0
 #define LB_FW_MINOR 4
 #define LB_FW_PATCH 0
+#endif
 #define LB_FW_VERSION ((uint32_t)((LB_FW_MAJOR << 16) | (LB_FW_MINOR << 8) | LB_FW_PATCH))
 
 // Stamped by tools/lb_flash.py build:  -DLB_BUILD_ID=0x<first 8 hex digits of the git commit>u

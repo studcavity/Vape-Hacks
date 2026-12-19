@@ -27,6 +27,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 | Simulated-device clock sync | `lightning_bugs/host/test_lb_sync.py` |
 | Repo hygiene: `.gitignore`, deps and host yaml, `setup.sh` guard | `tests/` |
 | `lb_flash.py` end to end with fake tools | `lightning_bugs/tests/test_lb_flash_integration.py` |
+| LED probe firmwares compiled natively (needs `g++`) | `lightning_bugs/tests/test_lb_probes.py` |
 
 CI (`.github/workflows/ci.yml`) runs lint, the unit tests on Python 3.10, 3.12, 3.14, the repo checks and the integration tests on every push.[^readme]
 Flashing a real unit is still manual and canary-first.[^claude-md]

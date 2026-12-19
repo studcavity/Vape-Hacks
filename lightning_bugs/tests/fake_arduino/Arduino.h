@@ -38,6 +38,8 @@ struct Sim {
     int level[64] = {};
     void (*onWfi)() = nullptr;              // called after every simulated 1 ms tick
     unsigned long wfiCalls = 0;
+    uint32_t vref = 1260;                   // VREFINT counts: 1260 -> supply 3.9 V; 1500 -> 3.28 V (battery low)
+    uint32_t pa2 = 1500;                    // slide switch ADC counts (mid band by default)
 };
 inline Sim sim;
 
@@ -55,4 +57,4 @@ inline int digitalPinToInterrupt(int pin) { return pin; }
 inline void attachInterrupt(int, void (*)(), int) {}
 inline void detachInterrupt(int) {}
 inline void analogReadResolution(int) {}
-inline uint32_t analogRead(uint32_t ch) { return ch == AVREF ? 1260 : 1500; }   // VREFINT 1.2 V -> supply 3.9 V
+inline uint32_t analogRead(uint32_t ch) { return ch == AVREF ? sim.vref : ch == PA2 ? sim.pa2 : 1500; }   // VREFINT 1.2 V -> supply 3.9 V

@@ -78,7 +78,7 @@ should draw each numbered LED as a small group of dots, not one pixel.
 the numbering and the fact that a given feature lies in a given place are its author's observations. Keep the citation, and
 check the licence again before copying anything further.
 
-**To close the gap.** Run one-byte-at-a-time (or the repo's `scan`) on a real Jam unit, note which feature lights, and write
+**To close the gap.** Flash the [`lb_scan` and `lb_sweep` probes](../tooling/led-probe-firmware.md) to the canary (or use the repo's `scan`), note which feature lights, and write
 a table from *our* byte index to a sketch id or directly to `(u, v)`. That would also settle the duplicate
 `LEFT_COL`/`RIGHT_COL` entries in upstream's `matrix_map.h`.
 

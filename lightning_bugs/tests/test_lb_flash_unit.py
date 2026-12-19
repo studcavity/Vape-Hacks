@@ -251,3 +251,20 @@ def test_running_build_matching_passes_and_none_is_skipped():
 def test_running_build_mismatch_fails_naming_what_differs(kw, what):
     with pytest.raises(lb_flash.Fail, match=what):
         lb_flash.check_running_build(_hdr(**kw), _hdr(), "after guard")
+
+
+# ─── shared headers ──────────────────────────────────────────────────────────
+def test_check_source_also_scans_the_shared_header_directories(tmp_path, monkeypatch):
+    """A probe sketch #includes headers from firmware/lb_probe_common and firmware/lightning_bugs; a banned
+    construct moved into one of those must still fail the check."""
+    fw = tmp_path / "firmware"
+    for d in ("lb_probe", "lb_probe_common", "lightning_bugs"):
+        (fw / d).mkdir(parents=True)
+    (fw / "lb_probe" / "lb_probe.ino").write_text("void setup() {}\n")
+    (fw / "lb_probe_common" / "common.h").write_text("static void f() { pinMode(PA13, OUTPUT); }\n")
+    (fw / "lightning_bugs" / "sync.h").write_text("static void g() { SCB->SCR |= 4; }\n")
+    monkeypatch.setattr(lb_flash, "SKETCH_DIR", fw / "lb_probe")
+    monkeypatch.setattr(lb_flash, "ROOT", tmp_path)
+    problems = lb_flash.check_source()
+    assert any("lb_probe_common/common.h:1" in p and "PA13" in p for p in problems)
+    assert any("lightning_bugs/sync.h:1" in p for p in problems)

@@ -1,5 +1,6 @@
 ## 2026-12-19
 
+- `tooling/led-probe-firmware.md`: the `lb_scan` and `lb_sweep` probe firmwares, `lb_flash.py --sketch`, and how to read the results (not yet run on a unit).
 - `display/pulsex-sketch-layout.md` and `pulsex-sketch-coords.csv`: our own approximate LED positions read from the sm2013-vapehack sketch; records the numbering conflict with our byte map.
 
 ## 2026-12-08
