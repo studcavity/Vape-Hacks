@@ -13,6 +13,12 @@ sources:
     title: Upstream matrix_map.h (LED index tables)
 ---
 
+> **Warning: these tables are wrong for the Jam canary.** `lb_scan` on the unit showed byte 16 is a stroke of the X logo, byte 28 the
+> lightning bolt and byte 40 part of the bottom digits, which matches the third-party numbering in
+> [Pulse X display sketch](pulsex-sketch-layout.md), not the table below. Only the top digits (bytes 0 to 15) agree
+> between the two. Until the full table is verified, treat everything below byte 16 here as unconfirmed, and see that page for the
+> numbering the canary follows. Note that the Lightning Bugs show drives its halo from `HALO_MAP` (bytes 33 to 48) in this table.
+
 Byte indices into the 144-byte LED block of the [SPI frame](pls916h-spi-protocol.md). Upstream confirmed these
 from the OEM animation and display routines.[^upstream-notes] The index tables themselves are in `matrix_map.h`
 (also copied into our `lightning_bugs/firmware/lightning_bugs/matrix_map.h`).[^matrix-map]

@@ -53,7 +53,13 @@ perspective error and uneven drawing. It is meant for a schematic render, not fo
 | 62 to 73, 75, 77 to 111, 114 to 117 | Left field | Scattered dots and short strokes; a fan-like cluster at the left edge. |
 | 118 to 143 | Right field | The same on the right; 129 to 131 form a Y-shaped group and 132 is a long vertical stroke. |
 
-**Do not use this with our byte indices yet.** The sketch's numbers are *its* byte numbers, and they disagree with ours
+**On the Jam canary, the sketch's numbering is the right one.** Three spot checks with `lb_scan` (owner's observation, 2026-12-19):
+byte 16 lights a stroke of the X logo, byte 28 the lightning bolt, byte 40 part of the bottom digits. All three match this sketch's
+numbering and contradict upstream's `matrix_map.h` (where 16 and 28 are bottom-row digit segments and 40 is a halo LED). So for this unit
+the sketch id is the frame byte, and the coordinates in the CSV are positions of frame bytes. Three points are strong evidence, not proof for
+all 144: `lb_sweep` (HIGH band) plays every region and sweep under this numbering and checks the rest.
+
+The sketch's numbers are *its* byte numbers, and they disagree with the upstream tables we copied
 for the same SPI header (`5A FF 01 5A 24 21 3D 01 83 …`):[^sm-ino]
 
 | Feature | Sketch / repo | Our upstream (Pulse X Jam) docs |
