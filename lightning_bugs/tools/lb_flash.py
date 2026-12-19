@@ -438,9 +438,8 @@ def cmd_restore(args) -> None:
     if not c.known_image:
         raise Fail("not a recognised stock image (see docs/hardware/revisions.md to register one); refusing to write it")
     code = image[:lb_catalog.DATA_PAGE]
-    if args.wait:
-        poll_until(lambda: with_target(args, lambda target: target.read32(FLASH_BASE), "the chip"), args.wait)
-    before = read_flash(args, FLASH_SIZE)
+    # A stock unit answers SWD only in short windows, so the whole read happens inside the one polled session.
+    before = poll_flash(args, FLASH_SIZE, 1, args.wait)[0] if args.wait else read_flash(args, FLASH_SIZE)
     log(f"unit's code vs the image: {describe_diff(before[:lb_catalog.DATA_PAGE], code)}")
     log(f"unit's own data page (0x{lb_catalog.DATA_PAGE:04X}+, sha256 {hashlib.sha256(before[lb_catalog.DATA_PAGE:]).hexdigest()[:12]}...) will not be touched")
     if args.dry_run:
@@ -460,8 +459,7 @@ def cmd_restore(args) -> None:
         raise Fail("pyocd flash failed")
     # The unit restarts on stock firmware, which sleeps and then answers SWD only in short windows: poll for the read-back.
     log("flash written. Verifying by read-back: wake the unit now (slide switch or power cable)...")
-    poll_until(lambda: with_target(args, lambda target: target.read32(FLASH_BASE), "the chip"), args.verify_wait)
-    after = read_flash(args, FLASH_SIZE)
+    after = poll_flash(args, FLASH_SIZE, 1, args.verify_wait)[0]
     if after[:lb_catalog.DATA_PAGE] != code:
         raise Fail(f"read back, the code differs from the image: {describe_diff(after[:lb_catalog.DATA_PAGE], code)}")
     if after[lb_catalog.DATA_PAGE:] != before[lb_catalog.DATA_PAGE:]:

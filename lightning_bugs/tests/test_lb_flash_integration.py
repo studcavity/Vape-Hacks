@@ -889,6 +889,7 @@ def known_image(tmp_path):
 def stub_reads(monkeypatch, *flashes):
     seq = list(flashes)
     monkeypatch.setattr(lb_flash, "read_flash", lambda args, size: seq.pop(0))
+    monkeypatch.setattr(lb_flash, "poll_flash", lambda args, size, passes, timeout: [seq.pop(0)])
     monkeypatch.setattr(lb_flash, "with_target", lambda args, fn, what="flash", extra_options=None: 0)
 
 

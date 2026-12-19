@@ -34,7 +34,9 @@ and the data page is byte-for-byte what it was before. `--dry-run` only reads an
 same family: the images are identical outside the data page (Blackberry Blueberry and Strawberry B-Burst share one; so presumably Orange, whose dump is held by the owner). After a restore the unit is stock again: it answers
 SWD only in short windows after waking (`--poll`/`--wait`), and Strawberry B-Burst wakes only from the power cable.
 
-**Blackberry Blueberry was restored to stock (2026-12-19)** with `restore` from its own dump: pyocd erased and programmed the first 20 KB, the rest was already identical, the data page was not touched. The read-back **was not done**: the unit restarted on stock firmware and slept, and the owner chose to skip verifying this one. `restore` now polls for the unit after writing (`--verify-wait`, wake it then) so the read-back happens.
+**Blackberry Blueberry was restored to stock (2026-12-19)** with `restore` from its own dump: pyocd erased and programmed the first 20 KB, the rest was already identical, the data page was not touched. The read-back **was not done**: the unit restarted on stock firmware and slept, and the owner chose to skip verifying this one. `restore` now polls for the unit after writing (`--verify-wait`, wake it then) so the read-back happens, and does the whole read inside the one polled session (a stock unit closes its SWD window within a moment of answering; a poll that only reads one word loses the race).
+
+**Strawberry B-Burst was restored to stock (2026-12-19)** the same way, from its own dump. Written: 5 sectors erased and programmed, 40 KB already identical. **Read back (cable wake, connected on poll attempt 250): the code is identical to the image, and its data page hash (`16f22c05abdf…`) is the same as before the restore.** It is stock again; it wakes only from the power cable.
 
 **Current row (2026-12-19):** Orange slot 0, Strawberry B-Burst slot 1, Blackberry Blueberry slot 2, all `wipe`, `--nslots 3`, a show every 15 s. pink&blue is back on stock firmware and not in the row.
 
