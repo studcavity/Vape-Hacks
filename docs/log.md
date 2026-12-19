@@ -1,5 +1,6 @@
 ## 2026-12-19
 
+- Rolled firmware 0.6.0 (build 8ea67d6c) out to all three units; pink&blue was the canary for it. Orange's quick-sync rate varies a lot between runs (+254 to +2441 ppm).
 - A unit's layout is now stored in its own flash config sector (`lb_flash.py set-layout`, firmware reads `lb_config.h` first thing), so the pre-sync blink and boot spinner light the right LEDs; the pnb ring is listed clockwise (its bytes run counterclockwise).
 - pink&blue run with `lb_sweep` (J band): digits, bolt, droplet, centre match upstream; the ring table does not. `lb_scan` flashed to map it byte by byte.
 - Renamed the second layout `jam` -> `pnb` (pink&blue): its identity (repackaged Jam or a third revision) is unknown.
