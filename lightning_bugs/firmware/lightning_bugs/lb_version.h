@@ -8,7 +8,15 @@
  */
 #pragma once
 
-// A sketch that is not the light show (the LED-mapping probes) defines its own version before including this.
+// Which sketch this is, and that sketch's own version. Every sketch that includes lb_sync.h reports both in the
+// block header (fw_version, and bits 8..15 of fw_flags). The light show is sketch 0 and uses the defaults below;
+// any other sketch defines LB_SKETCH_ID and LB_FW_MAJOR/MINOR/PATCH before including lb_sync.h. The ids are
+// listed in host/lb_catalog.py (SKETCHES) and docs/lightning-bugs/sketch-ids.md; never reuse one.
+#ifndef LB_SKETCH_ID
+#define LB_SKETCH_ID 0
+#endif
+static_assert(LB_SKETCH_ID >= 0 && LB_SKETCH_ID <= 255, "LB_SKETCH_ID is one byte");
+
 #ifndef LB_FW_MAJOR
 #define LB_FW_MAJOR 0
 #define LB_FW_MINOR 4

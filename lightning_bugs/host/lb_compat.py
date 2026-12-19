@@ -60,6 +60,7 @@ class Header:
     build: int | None       # git commit prefix; 0 = unknown
     dirty: bool
     tick_addr: int
+    sketch: int = 0         # which sketch the unit runs (bits 8..15 of fw_flags); 0 = the light show / "not reported"
 
 
 def parse_header(words, addr: int = 0) -> Header:
@@ -69,13 +70,18 @@ def parse_header(words, addr: int = 0) -> Header:
         return Header(addr, True, words[2], 0, None, None, None, False, words[3])
     f = words[4]
     return Header(addr, False, words[2] >> 16, words[2] & 0xFFFF, words[3],
-                  (f >> 16 & 0xFF, f >> 8 & 0xFF, f & 0xFF), words[5], bool(words[6] & 1), words[7])
+                  (f >> 16 & 0xFF, f >> 8 & 0xFF, f & 0xFF), words[5], bool(words[6] & 1), words[7],
+                  (words[6] >> 8) & 0xFF)
 
 
-def describe_header(h: Header) -> str:
+def describe_header(h: Header, sketches: dict | None = None) -> str:
+    """One line saying what a unit runs. The light show (sketch 0) is the default and is not named; any other
+    sketch is, from `sketches` (id -> name) if given."""
     if h.legacy:
         return f"wire format {h.major} (older than version reporting; firmware version unknown)"
     build = f"build {h.build:08x}{'+dirty' if h.dirty else ''}" if h.build else "build unknown"
+    if h.sketch:
+        build = f"sketch {(sketches or {}).get(h.sketch, f'id {h.sketch}, not in the catalog')}, {build}"
     return f"firmware {fmt_version(h.fw)} ({build}), wire format {h.major}.{h.minor}"
 
 
@@ -248,6 +254,7 @@ class Unit:
     model: Model = Model(-1, "undetermined")
     transport: str | None = None   # how we reached it (a Transport name)
     access: frozenset = frozenset({"read"})   # what that transport allows: "read", "write"
+    sketch: int = 0                # which sketch the unit runs; `fw` is that sketch's own version
 
     def has(self, name: str) -> bool:
         return self.layout is not None and name in self.layout
@@ -305,11 +312,18 @@ class Fields(Requirement):
 
 @dataclass(frozen=True, repr=False)
 class Firmware(Requirement):
-    """min <= firmware < below (either bound optional). Use to gate on what a field *means*."""
+    """min <= firmware < below (either bound optional). Use to gate on what a field *means*.
+
+    A firmware version belongs to one sketch, so the bounds are about `sketch` (default 0, the light show, whose
+    history this catalog records). A unit running another sketch is not constrained: those sketches are built
+    from the library current at their own version. If one ever is not, give it its own rule with sketch=N."""
     min: Version | None = None
     below: Version | None = None
+    sketch: int = 0
 
     def unmet(self, unit):
+        if unit.sketch != self.sketch:
+            return []
         if unit.fw is None:
             return ["firmware version unknown"]
         if self.min is not None and unit.fw < self.min:
@@ -321,7 +335,8 @@ class Firmware(Requirement):
     def describe(self):
         lo = f">= {fmt_version(self.min)}" if self.min else ""
         hi = f"< {fmt_version(self.below)}" if self.below else ""
-        return "firmware " + " and ".join(x for x in (lo, hi) if x)
+        what = "firmware" if self.sketch == 0 else f"firmware of sketch {self.sketch}"
+        return what + " " + " and ".join(x for x in (lo, hi) if x)
 
 
 @dataclass(frozen=True, repr=False)
@@ -497,13 +512,13 @@ class Catalog:
 
     def unit(self, major: int, minor: int, fw: Version | None,
              read_field: Callable[[str], int | None] = lambda n: None,
-             transport: str = "swd") -> Unit:
+             transport: str = "swd", sketch: int = 0) -> Unit:
         if transport not in self.transports and self.transports:
             raise ValueError(f"unknown transport {transport!r}")
         t = self.transports.get(transport)
         layout = self.formats.layout(major, minor)
         return Unit(major, minor, fw, layout, self.model_for(layout, read_field), transport,
-                    t.access if t else frozenset({"read"}))
+                    t.access if t else frozenset({"read"}), sketch)
 
     def unit_from_words(self, words, transport: str = "swd") -> Unit:
         """Identify a unit from a block of words obtained any way at all (SWD, a log, a radio packet).
@@ -517,7 +532,7 @@ class Catalog:
 
         def read_field(name):
             return words[layout.index[name]] if layout and name in layout and layout.index[name] < len(words) else None
-        return self.unit(h.major, h.minor, h.fw, read_field, transport)
+        return self.unit(h.major, h.minor, h.fw, read_field, transport, h.sketch)
 
     def status(self, unit: Unit, feature: str) -> FeatureStatus:
         f = self.features[feature]

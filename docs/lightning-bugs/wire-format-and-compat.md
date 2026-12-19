@@ -22,6 +22,11 @@ sources:
 | firmware version (`LB_FW_*`) | what the words mean | a field recomputed in a new firmware keeps its name and position, so gate on firmware, not format |
 | model (`LB_MODEL_ID`) | which hardware | firmware reports an id; what it can do lives in Python |
 
+Word 6 of the header, `fw_flags`, is a small bit field: bit 0 is "built from a dirty tree" and **bits 8 to 15 are the sketch id**,
+which says which firmware under `firmware/` the unit runs. The firmware-version word then belongs to that sketch, and a
+`Firmware(min=...)` requirement in the catalog constrains only the light show (sketch 0). Adding the id did not move or add a word, so the wire
+format is unchanged; builds from before it report 0, the light show. See [sketch ids](sketch-ids.md).
+
 The host reads each unit with that unit's own layout; every format ever released is listed in `host/lb_catalog.py`,
 and models are composed from reusable *traits* of features and transports. Each command states its requirements
 (for example `Access("write")` for `sync`, `resync` and `hold`), so an older unit can still be inspected even when a command is unavailable.[^lb-readme][^catalog]

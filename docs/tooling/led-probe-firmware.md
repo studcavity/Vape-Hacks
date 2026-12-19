@@ -30,7 +30,9 @@ third-party sketch's byte/bit map disagree, and our positions are only tied to t
 | HIGH band | Byte lap: each byte alone at `0xFF` | **S**: byte = sketch number, with our positions: region walk, bar sweeps, expanding ring |
 | MID band | Bit lap: each byte alone, `0x01, 0x02 ... 0x80` | **J**: byte = upstream's Jam tables: group walk, comets round the rings, bar fill, columns |
 | LOW band | dark, idle | dark, idle |
-| Reports as | firmware 0.90.0 | firmware 0.91.0 |
+| Sketch id, own version | 1, firmware 0.1.0 | 2, firmware 0.1.0 |
+
+`lb_sync.py info` names the sketch (`firmware 0.1.0 (sketch lb_scan, build …)`); the ids and the versioning rule are in [sketch ids](../lightning-bugs/sketch-ids.md).
 
 Which switch position gives which band is **not yet verified** ([mode switch](../hardware/mode-switch.md)); flip it and see.
 No button is needed. The mode changes within about 25 ms of moving the switch, and every lap or sequence starts again from its beginning.

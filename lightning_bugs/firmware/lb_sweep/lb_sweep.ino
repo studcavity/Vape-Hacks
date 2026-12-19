@@ -38,8 +38,9 @@
  * Safety: boot guard first, no pin-mode changes beyond the display pins, no STOP, battery policy applies
  * (lb_probe_common.h).
  */
-#define LB_FW_MAJOR 0
-#define LB_FW_MINOR 91          // 0.91.x = lb_sweep (the light show is 0.4.x)
+#define LB_SKETCH_ID 2          // host/lb_catalog.py SKETCHES, docs/lightning-bugs/sketch-ids.md
+#define LB_FW_MAJOR 0           // this sketch's own version, not the light show's
+#define LB_FW_MINOR 1
 #define LB_FW_PATCH 0
 #include "../lb_probe_common/lb_probe_common.h"
 #include "sketch_pos.h"

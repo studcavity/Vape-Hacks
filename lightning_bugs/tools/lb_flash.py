@@ -290,7 +290,8 @@ def check_running_build(running, expected, label: str) -> None:
     if expected is None or running is None:
         return
     diffs = []
-    for what, got, want in (("firmware version", running.fw, expected.fw),
+    for what, got, want in (("sketch", running.sketch, expected.sketch),
+                            ("firmware version", running.fw, expected.fw),
                             ("wire format", (running.major, running.minor), (expected.major, expected.minor)),
                             ("build", (running.build, running.dirty), (expected.build, expected.dirty))):
         if got != want:

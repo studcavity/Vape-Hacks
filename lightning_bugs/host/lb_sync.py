@@ -44,9 +44,18 @@ from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 
-from lb_catalog import CATALOG, EFFECT_NAMES, encode_show, s32
-from lb_compat import (HEADER_WORDS, MAGIC0, MAGIC1, Header, Unit, Unsupported, describe_header,  # noqa: F401
-                       parse_header)
+from lb_catalog import CATALOG, EFFECT_NAMES, SKETCH_NAMES, encode_show, s32
+from lb_compat import (HEADER_WORDS, MAGIC0, MAGIC1, Header, Unit, Unsupported,  # noqa: F401
+                       describe_header as _describe_header, parse_header)
+
+
+def describe_header(h: Header) -> str:
+    """What a unit runs, in one line (names the sketch unless it is the light show)."""
+    return _describe_header(h, SKETCH_NAMES)
+
+
+def sketch_name(sketch_id: int) -> str:
+    return SKETCH_NAMES.get(sketch_id, f"unknown(id {sketch_id})")
 
 # ─── Block layout (must match LbSyncBlock in lb_sync.h) ──────────────────────
 # The first HEADER_WORDS words never move or change meaning, so any host can find a block
@@ -568,6 +577,7 @@ def visit_record(kind: str, prev: Block, fit: Fit, corr_ppb: int, long_slope: fl
         "kind": kind,
         "wall_s": round(time.time(), 3),
         "uid": prev.uid, "short_uid": prev.short_uid,
+        "sketch": sketch_name(prev.unit.sketch),
         "fw": ".".join(str(n) for n in prev.unit.fw),
         "fw_build": f"{prev.fw_build:08x}" if prev.fw_build else "",
         "fw_dirty": bool(prev.fw_flags & 1),
@@ -844,7 +854,8 @@ def drift_report(recs: list[dict]) -> dict:
     firmware = {}
     for r in recs:
         if r.get("fw"):
-            key = f"{r['fw']} ({r['fw_build'] or 'build unknown'}{'+dirty' if r.get('fw_dirty') else ''}), format {r.get('format', '?')}"
+            sk = r.get("sketch")                    # absent in logs from before the field; "lightning_bugs" is the default
+            key = f"{sk + ' ' if sk and sk != 'lightning_bugs' else ''}{r['fw']} ({r['fw_build'] or 'build unknown'}{'+dirty' if r.get('fw_dirty') else ''}), format {r.get('format', '?')}"
             firmware[key] = firmware.get(key, 0) + 1
     return {"devices": devices, "pooled": pooled, "skipped": len(recs) - len(vis),
             "battery": battery_report(recs), "firmware": firmware}
