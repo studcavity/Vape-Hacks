@@ -415,6 +415,59 @@ def cmd_set_layout(args) -> None:
     log("(power-cycle or `pyocd reset`; a sync with --layout overrides it in RAM until then)")
 
 
+# ─── restore ─────────────────────────────────────────────────────────────────
+def describe_diff(a: bytes, b: bytes) -> str:
+    """'N bytes differ, first at 0x..., last at 0x...' (or 'identical')."""
+    d = [i for i in range(min(len(a), len(b))) if a[i] != b[i]]
+    return "identical" if not d else f"{len(d)} bytes differ, first at 0x{d[0]:04X}, last at 0x{d[-1]:04X}"
+
+
+def cmd_restore(args) -> None:
+    """Put a recognised stock image back on a unit: write only its code (0x0000 to 0xEFFF, never the unit's own data page),
+    read it all back and check the code now equals the image and the data page is exactly what it was. With --dry-run, only
+    read and say how the unit's flash differs from the image."""
+    pyocd = shutil.which("pyocd")
+    if not pyocd:
+        raise Fail("pyocd not found (pip install pyocd, plus the Puya pack for py32f030x8)")
+    image = Path(args.image).read_bytes()
+    if len(image) != FLASH_SIZE:
+        raise Fail(f"{args.image} is {len(image)} bytes, not a full {FLASH_SIZE}-byte dump")
+    c = lb_images.classify(image)
+    for line in lb_images.describe(c):
+        log(line)
+    if not c.known_image:
+        raise Fail("not a recognised stock image (see docs/hardware/revisions.md to register one); refusing to write it")
+    code = image[:lb_catalog.DATA_PAGE]
+    # A stock unit answers SWD only in short windows, so the whole read happens inside the one polled session.
+    before = poll_flash(args, FLASH_SIZE, 1, args.wait)[0] if args.wait else read_flash(args, FLASH_SIZE)
+    log(f"unit's code vs the image: {describe_diff(before[:lb_catalog.DATA_PAGE], code)}")
+    log(f"unit's own data page (0x{lb_catalog.DATA_PAGE:04X}+, sha256 {hashlib.sha256(before[lb_catalog.DATA_PAGE:]).hexdigest()[:12]}...) will not be touched")
+    if args.dry_run:
+        log("dry run: nothing written")
+        return
+    if not args.yes:
+        if input("Overwrite this unit's code with the stock image? [y/N] ").strip().lower() != "y":
+            raise Fail("aborted")
+    BUILD_DIR.mkdir(exist_ok=True)
+    codef = BUILD_DIR / "restore_code.bin"
+    codef.write_bytes(code)
+    probe = ["-u", args.probe] if args.probe else []
+    cmd = [pyocd, "flash", "-t", args.target, "-f", str(args.frequency), *probe, *NO_UNLOCK,
+           "--base-address", f"0x{FLASH_BASE:08x}", str(codef)]
+    log("$ " + " ".join(cmd))
+    if subprocess.run(cmd).returncode:
+        raise Fail("pyocd flash failed")
+    # The unit restarts on stock firmware, which sleeps and then answers SWD only in short windows: poll for the read-back.
+    log("flash written. Verifying by read-back: wake the unit now (slide switch or power cable)...")
+    after = poll_flash(args, FLASH_SIZE, 1, args.verify_wait)[0]
+    if after[:lb_catalog.DATA_PAGE] != code:
+        raise Fail(f"read back, the code differs from the image: {describe_diff(after[:lb_catalog.DATA_PAGE], code)}")
+    if after[lb_catalog.DATA_PAGE:] != before[lb_catalog.DATA_PAGE:]:
+        raise Fail("the unit's data page changed during the restore; do not reset it, stop and look")
+    subprocess.run([pyocd, "reset", "-t", args.target, "-f", str(args.frequency), *probe, *NO_UNLOCK])
+    log(f"restored: the code reads back identical to the image ({lb_images.masked_sha256(after)[:12]}...) and the data page is unchanged")
+
+
 # ─── dump ────────────────────────────────────────────────────────────────────
 def with_target(args, fn, what: str = "flash", extra_options: dict | None = None):
     """Open an attach-only session (no halt, no reset, no unlock), run fn(target), close it. Failures that
@@ -772,6 +825,14 @@ def main() -> int:
     lp.add_argument("--yes", action="store_true", help="don't prompt")
     lp.add_argument("--wait", type=float, nargs="?", const=120.0, default=0.0, metavar="SECONDS",
                     help="poll for the chip first (a sleeping unit)")
+    rp = sub.add_parser("restore", help="put a recognised stock image back (code only; the unit's own data page is kept) and verify")
+    rp.add_argument("image", help="a full 65536-byte dump of a stock unit with the same image (see `classify`)")
+    rp.add_argument("--dry-run", action="store_true", help="only read the unit and say how it differs from the image")
+    rp.add_argument("--yes", action="store_true", help="don't prompt")
+    rp.add_argument("--wait", type=float, nargs="?", const=120.0, default=0.0, metavar="SECONDS",
+                    help="poll for the chip first (a sleeping unit)")
+    rp.add_argument("--verify-wait", type=float, default=180.0, metavar="SECONDS",
+                    help="after writing, poll this long for the unit to answer so the read-back can verify it (default 180)")
     cp = sub.add_parser("classify", help="say which stock image / LED numbering a saved dump is (no probe needed)")
     cp.add_argument("files", nargs="+", metavar="FILE")
     dp = sub.add_parser("dump", help="read the flash twice, compare, save a backup (and say which LED numbering it is)")
@@ -800,7 +861,7 @@ def main() -> int:
         ap.error(f"no sketch firmware/{args.sketch}/{args.sketch}.ino")
     try:
         {"check": cmd_check, "build": cmd_build, "watch": cmd_watch, "options": cmd_options, "dump": cmd_dump, "flash": cmd_flash, "classify": cmd_classify,
-         "set-layout": cmd_set_layout}[args.cmd](args)
+         "set-layout": cmd_set_layout, "restore": cmd_restore}[args.cmd](args)
     except Fail as e:
         log(f"error: {e}")
         return 1

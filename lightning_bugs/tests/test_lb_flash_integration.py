@@ -864,3 +864,84 @@ def test_a_firmware_image_that_reaches_the_config_sector_is_refused(tmp_path):
     ok = tmp_path / "ok.bin"
     ok.write_bytes(bytes(lb_catalog.CONFIG_ADDR - lb_flash.FLASH_BASE))
     assert not any("config sector" in p for p in lb_flash.check_binary(None, ok))
+
+
+# ─── restore: a stock image back onto a unit, code only ──────────────────────
+import pathlib  # noqa: E402
+_UP = pathlib.Path(__file__).resolve().parents[2]
+STOCK = next((_UP / d / "backup_flash.bin" for d in __import__("os").listdir(_UP) if d.startswith("PY32F030EK28")), _UP / "missing")
+pytestmark_restore = pytest.mark.skipif(not STOCK.is_file(), reason="upstream backup_flash.bin not present")
+
+
+def restore_args(image, dry_run=False, yes=True, wait=0.0):
+    return argparse.Namespace(image=str(image), dry_run=dry_run, yes=yes, wait=wait, verify_wait=5.0, probe=None, target="py32f030x8", frequency=500_000)
+
+
+def known_image(tmp_path):
+    """A 64 KB image the classifier knows, with a made-up data page."""
+    data = bytearray(STOCK.read_bytes())
+    data[0xF000:0xF040] = b"\xaa\x55\xaa\x55" + bytes(range(60))
+    p = tmp_path / "stock.bin"
+    p.write_bytes(bytes(data))
+    return p, bytes(data)
+
+
+def stub_reads(monkeypatch, *flashes):
+    seq = list(flashes)
+    monkeypatch.setattr(lb_flash, "read_flash", lambda args, size: seq.pop(0))
+    monkeypatch.setattr(lb_flash, "poll_flash", lambda args, size, passes, timeout: [seq.pop(0)])
+    monkeypatch.setattr(lb_flash, "with_target", lambda args, fn, what="flash", extra_options=None: 0)
+
+
+@pytestmark_restore
+def test_restore_writes_only_the_code_and_checks_the_read_back(flasher, monkeypatch, tmp_path):
+    img, data = known_image(tmp_path)
+    ours = bytes([0x11]) * 0x5000 + data[0x5000:]        # our firmware in the first 20 KB, the rest stock
+    stub_reads(monkeypatch, ours, data)
+    lb_flash.cmd_restore(restore_args(img))
+    (flash,) = pyocd_calls(flasher, "flash")
+    assert flash[flash.index("--base-address") + 1] == "0x08000000"
+    assert (flasher.tree / "build" / "restore_code.bin").read_bytes() == data[:0xF000], "code only: the data page is never written"
+
+
+@pytestmark_restore
+def test_restore_dry_run_writes_nothing(flasher, monkeypatch, tmp_path):
+    img, data = known_image(tmp_path)
+    stub_reads(monkeypatch, data)
+    lb_flash.cmd_restore(restore_args(img, dry_run=True))
+    assert not pyocd_calls(flasher, "flash")
+
+
+def test_restore_refuses_an_unrecognised_image_and_a_wrong_size(flasher, monkeypatch, tmp_path):
+    odd = tmp_path / "odd.bin"
+    odd.write_bytes(bytes(lb_flash.FLASH_SIZE))
+    with pytest.raises(lb_flash.Fail, match="not a recognised stock image"):
+        lb_flash.cmd_restore(restore_args(odd))
+    short = tmp_path / "short.bin"
+    short.write_bytes(b"x" * 100)
+    with pytest.raises(lb_flash.Fail, match="not a full"):
+        lb_flash.cmd_restore(restore_args(short))
+    assert not pyocd_calls(flasher, "flash")
+
+
+@pytestmark_restore
+def test_restore_fails_if_the_code_reads_back_different_or_the_data_page_moved(flasher, monkeypatch, tmp_path):
+    img, data = known_image(tmp_path)
+    bad_code = bytes([data[0] ^ 1]) + data[1:]
+    stub_reads(monkeypatch, data, bad_code)
+    with pytest.raises(lb_flash.Fail, match="code differs"):
+        lb_flash.cmd_restore(restore_args(img))
+    moved = data[:0xF000] + b"\x00" * 0x1000
+    stub_reads(monkeypatch, data, moved)
+    with pytest.raises(lb_flash.Fail, match="data page changed"):
+        lb_flash.cmd_restore(restore_args(img))
+
+
+@pytestmark_restore
+def test_restore_asks_first_unless_told_not_to(flasher, monkeypatch, tmp_path):
+    img, data = known_image(tmp_path)
+    stub_reads(monkeypatch, data)
+    monkeypatch.setattr("builtins.input", lambda prompt="": "n")
+    with pytest.raises(lb_flash.Fail, match="aborted"):
+        lb_flash.cmd_restore(restore_args(img, yes=False))
+    assert not pyocd_calls(flasher, "flash")
