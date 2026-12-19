@@ -91,7 +91,7 @@ KNOWN_IMAGES = {
     "c71b0e3dbe9738a7957daed0dfbe5e94abeb299a8b33b1c1df097dd23ba2acaf":
         (1, "upstream's Jam image (the upstream backup_flash.bin; pink&blue)"),
     "aff8d5a694cab3ac0e764f176485a4e6ad177315cccf93149489569cb09d1900":
-        (0, "stock image B (Blackberry Blueberry)"),
+        (0, "stock image B (Blackberry Blueberry, Strawberry B-Burst)"),
 }
 NO_TEMP = -(1 << 31)                     # LB_NO_TEMP in lb_sync.h
 
