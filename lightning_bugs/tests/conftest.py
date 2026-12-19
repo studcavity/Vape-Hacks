@@ -54,7 +54,8 @@ def fakebin(tmp_path, monkeypatch):
 
 @pytest.fixture
 def tree(tmp_path):
-    """A scratch copy of lightning_bugs/ (so lb_flash's ROOT, build/ and .lb_canary.json are isolated)."""
+    """A scratch copy of lightning_bugs/ (so lb_flash's ROOT, build/ and .lb_canary.json are isolated). The real canary
+    record and dumps are left out: a developer who has flashed a unit must not change what the tests see."""
     dst = tmp_path / "lb"
-    shutil.copytree(LB, dst, ignore=shutil.ignore_patterns(".venv", "build", "__pycache__", "tests"))
+    shutil.copytree(LB, dst, ignore=shutil.ignore_patterns(".venv", "build", "__pycache__", "tests", ".lb_canary.json", "backups"))
     return dst

@@ -56,8 +56,9 @@ perspective error and uneven drawing. It is meant for a schematic render, not fo
 **On the Jam canary, the sketch's numbering is the right one.** Three spot checks with `lb_scan` (owner's observation, 2026-12-19):
 byte 16 lights a stroke of the X logo, byte 28 the lightning bolt, byte 40 part of the bottom digits. All three match this sketch's
 numbering and contradict upstream's `matrix_map.h` (where 16 and 28 are bottom-row digit segments and 40 is a halo LED). So for this unit
-the sketch id is the frame byte, and the coordinates in the CSV are positions of frame bytes. Three points are strong evidence, not proof for
-all 144: `lb_sweep` (HIGH band) plays every region and sweep under this numbering and checks the rest.
+the sketch id is the frame byte, and the coordinates in the CSV are positions of frame bytes. Then `lb_sweep` on its HIGH band
+played every region, the two bar sweeps and the expanding ring under this numbering, and the owner reported it correct (2026-12-19). So the
+numbering is confirmed for the whole display, and the positions are as good as that check: coherent to the eye, not measured.
 
 The sketch's numbers are *its* byte numbers, and they disagree with the upstream tables we copied
 for the same SPI header (`5A FF 01 5A 24 21 3D 01 83 …`):[^sm-ino]

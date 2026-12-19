@@ -20,7 +20,8 @@ sources:
 `status: draft`. Both firmwares compile, pass the `lb_flash.py` source and binary safety checks, and are tested natively
 under a simulated clock (`lightning_bugs/tests/test_lb_probes.py`). **`lb_scan` has run on the canary** (2026-12-19): the byte lap
 lights one LED per byte and the bit lap shows one LED at rising brightness, so a byte is one LED and its value is its brightness.
-Which byte lights which LED is not yet recorded, and `lb_sweep` has not been run.
+`lb_sweep` has run too: its HIGH band (S, the third-party numbering) was coherent for every region and sweep, and the MID band (J, upstream's tables) is
+the contrast. So the numbering on this unit is the third-party one; see [Pulse X display sketch](../display/pulsex-sketch-layout.md).
 
 They settle the open question in [Pulse X display sketch](../display/pulsex-sketch-layout.md): upstream's byte map and a
 third-party sketch's byte/bit map disagree, and our positions are only tied to the second.

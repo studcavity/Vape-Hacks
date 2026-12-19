@@ -42,13 +42,13 @@ def effects_exe(tmp_path_factory):
 def render(exe, effect, nslots):
     out = subprocess.run([str(exe), str(effect), str(nslots)], capture_output=True, text=True, check=True).stdout.split("\n")
     head = dict(kv.split("=") for kv in out[0].split())
-    rows = [tuple(map(int, line.split())) for line in out[1:] if line]      # (k, slot, lit LEDs, brightest)
+    rows = [tuple(map(int, line.split())) for line in out[1:] if line and not line.startswith("bytes=")]      # (k, slot, lit LEDs, brightest)
     return int(head["step_ms"]), int(head["frames"]), rows
 
 
-def test_unconfigured_unit_plays_the_comet_for_5_85_s(effects_exe):
+def test_unconfigured_unit_plays_the_comet_for_6_3_s(effects_exe):
     step_ms, frames, _ = render(effects_exe, 0, 0)
-    assert step_ms * frames == 5850
+    assert step_ms * frames == 6300
 
 
 def test_unknown_effect_id_falls_back_to_the_comet(effects_exe):
@@ -71,3 +71,15 @@ def test_chaser_lights_one_slot_at_a_time_in_slot_order(effects_exe):
 
 def test_chaser_with_no_slot_count_is_a_row_of_one(effects_exe):
     assert render(effects_exe, 1, 0)[1] == 2
+
+
+def touched_bytes(exe, effect, nslots):
+    out = subprocess.run([str(exe), str(effect), str(nslots)], capture_output=True, text=True, check=True).stdout
+    line = next(l for l in out.split("\n") if l.startswith("bytes="))
+    return {int(x) for x in line[6:].split(",") if x}
+
+
+@pytest.mark.parametrize("effect, nslots", [(0, 0), (1, 4)])
+def test_the_show_draws_only_the_halo_ring_and_the_x_logo(effects_exe, effect, nslots):
+    """The verified tables (pulsex_map.h): the 14 halo sectors and the 12 X strokes, nothing else, and all of them."""
+    assert touched_bytes(effects_exe, effect, nslots) == set(range(30, 40)) | {56, 57, 58, 59} | set(range(16, 28))

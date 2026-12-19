@@ -7,6 +7,7 @@
 int main(int argc, char **argv) {
     unsigned effect = atoi(argv[1]), nslots = atoi(argv[2]);
     ShowCtx c;
+    bool touched[144] = {};
     lbS.show_cfg = effect | (0u << 8) | (nslots << 16);
     const Effect &e = currentEffect(c);
     printf("step_ms=%u frames=%u\n", e.step_ms, (unsigned)e.frames(c));
@@ -17,9 +18,12 @@ int main(int argc, char **argv) {
             c.k = k;
             es.render(c);
             unsigned lit = 0, mx = 0;
-            for (int i = 0; i < 144; i++) { if (frame[i]) lit++; if (frame[i] > mx) mx = frame[i]; }
+            for (int i = 0; i < 144; i++) { if (frame[i]) { lit++; touched[i] = true; } if (frame[i] > mx) mx = frame[i]; }
             printf("%u %u %u %u\n", k, s, lit, mx);
         }
     }
+    printf("bytes=");
+    for (int i = 0, first = 1; i < 144; i++) if (touched[i]) { printf(first ? "%d" : ",%d", i); first = 0; }
+    printf("\n");
     return 0;
 }

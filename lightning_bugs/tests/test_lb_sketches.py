@@ -53,7 +53,7 @@ def test_docs_table_matches_the_registry():
 
 
 @pytest.mark.skipif(CXX is None, reason="no C++ compiler")
-@pytest.mark.parametrize("sketch, version", [("lightning_bugs", (0, 4, 0)), ("lb_scan", (0, 1, 0)), ("lb_sweep", (0, 1, 0))])
+@pytest.mark.parametrize("sketch, version", [("lightning_bugs", (0, 4, 1)), ("lb_scan", (0, 1, 0)), ("lb_sweep", (0, 1, 0))])
 def test_each_sketch_builds_its_id_and_its_own_version_into_the_header(tmp_path, sketch, version):
     exe = tmp_path / "ident"
     ino = FW / sketch / f"{sketch}.ino"
@@ -74,3 +74,18 @@ def test_probe_versions_are_not_the_light_shows_series():
     for name in ("lb_scan", "lb_sweep"):
         text = (FW / name / f"{name}.ino").read_text()
         assert "#define LB_FW_MINOR 1" in text and "0.90" not in text and "0.91" not in text
+
+
+def test_the_shows_led_tables_are_the_halo_and_x_logo_of_the_verified_coordinates():
+    import csv
+    rows = list(csv.DictReader((LB.parent / "docs" / "display" / "pulsex-sketch-coords.csv").open()))
+
+    def by_region(r):
+        return sorted(int(x["sketch_id"]) for x in rows if x["region"] == r)
+    text = (FW / "lightning_bugs" / "pulsex_map.h").read_text()
+
+    def arr(name):
+        return [int(x) for x in re.search(name + r"\[\w+\]\s*=\s*\{([^}]*)\}", text)[1].split(",")]
+    assert sorted(arr("LB_RING")) == by_region("halo") and len(arr("LB_RING")) == 14
+    assert sorted(arr("LB_CENTER")) == by_region("x-logo") and len(arr("LB_CENTER")) == 12
+    assert arr("LB_RING") == sorted(arr("LB_RING"), key=lambda b: (b > 50, b)), "clockwise from the top: 30..39 then 56..59"
