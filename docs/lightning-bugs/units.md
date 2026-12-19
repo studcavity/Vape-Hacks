@@ -21,6 +21,8 @@ All three units are regular **Geek Bar Pulse X** (not the Pulse X **Jam** that t
 | pink&blue | not read yet | Pulse X | Not used before as far as the repo records. **Stock flash dumped 2026-12-19** (65536 B, 2 identical reads, sha256 `91211743388da5ecb9edbd8d8b239a64c6220306d895559ef5658e36eec09298`, connected on poll attempt 65). Copy held by the owner, checksum verified. |
 | Blackberry Blueberry | not read yet | Pulse X | Not used before as far as the repo records. **Stock flash dumped 2026-12-19** (65536 B, 2 identical reads, sha256 `fb84bcc8dd996d130bdf88c025597d1b8f752b5d818dd93deda7872beab1f582`, poll attempt 513). Copy held by the owner, checksum verified. |
 
+**Row order for the wipe (owner, 2026-12-19), left to right = slot:** 0 Orange Fucking Fab, 1 pink&blue, 2 Blackberry Blueberry (`--nslots 3`, about 5.2 halo radii centre to centre).
+
 **What "canary" means here.** `lb_flash.py` flashes a sealed unit only with a build that has already passed on the canary (recorded by hash in the git-ignored `.lb_canary.json`).[^flash-py]
 Because the canary and the new units are the same model, a canary pass is meaningful for them. It would not be for a Jam.
 
