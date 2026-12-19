@@ -1,5 +1,6 @@
 ## 2026-12-19
 
+- Strawberry B-Burst (`09-5c438500`) flashed with 0.6.0 and synced as slot 1 of 3 (wipe). Row: Orange 0, Strawberry 1, Blackberry Blueberry 2.
 - Dumped Strawberry B-Burst (same stock image as Blackberry Blueberry; owner holds a verified copy). Its slide switch no longer wakes it: wake with the USB cable.
 - pink&blue restored to its stock firmware from the verified dump (read-back byte-identical). Blackberry Blueberry's `sketch` layout confirmed by eye. pink&blue's bytes 105 to 143 are all on the right.
 - Rolled firmware 0.6.0 (build 8ea67d6c) out to all three units; pink&blue was the canary for it. Orange's quick-sync rate varies a lot between runs (+254 to +2441 ppm).
