@@ -39,8 +39,9 @@ def build_data() -> str:
     jm = (FW / "pnb_map.h").read_text()
     pl = [geo.led(float(r["u"]), float(r["v"])) for r in rows]
     data = {
-        "x": [p["x"] for p in pl],               # across the curved front, tenths of a mm: what the wipe sweeps
+        "x": [p["x"] for p in pl],               # across the body in the plan view, tenths of a mm (drawing only)
         "depth": [p["depth"] for p in pl],       # toward the viewer, tenths of a mm
+        "surface": geo.surface(),                # the glass sampled by sketch u, for drawing the wipe bar on it
         "nx": [p["nx"] for p in pl],             # outward normal in the plan (x across, y toward a viewer in front)
         "ny": [p["ny"] for p in pl],
         "body": geo.body(),

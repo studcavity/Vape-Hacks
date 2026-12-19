@@ -11,8 +11,7 @@
     const C = D.consts;
     const trunc = Math.trunc;
 
-    // The wipe sweeps D.x: each LED's position across the curved front, tenths of a millimetre (tools/body_geometry.py).
-    const xMin = Math.min(...D.x), xMax = Math.max(...D.x);
+    const uMin = Math.min(...D.u), uMax = Math.max(...D.u);
     const lay = (i) => D.layouts[i >= 0 && i < D.layouts.length ? i : 0];      // unknown id means 0, as in the firmware
 
     const effects = {
@@ -49,14 +48,14 @@
         stepMs: C.WIPE_STEP_MS,
         frames(nslots) {
           const n = nslots || 1;
-          const span = (n - 1) * C.WIPE_PITCH + xMax - xMin + C.WIPE_LEAD + C.WIPE_TAIL;
+          const span = (n - 1) * C.WIPE_PITCH + uMax - uMin + C.WIPE_LEAD + C.WIPE_TAIL;
           return trunc(span / C.WIPE_SPEED) + 1;
         },
         render(f, k, slot) {
-          const head = xMin - C.WIPE_LEAD + k * C.WIPE_SPEED;
+          const head = uMin - C.WIPE_LEAD + k * C.WIPE_SPEED;
           const off = slot * C.WIPE_PITCH;
           for (let i = 0; i < 144; i++) {
-            const d = head - (D.x[i] + off);
+            const d = head - (D.u[i] + off);
             f[i] = d < -C.WIPE_LEAD ? 0 : d <= 0 ? 0xff : d < C.WIPE_TAIL ? trunc(255 * (C.WIPE_TAIL - d) / C.WIPE_TAIL) : 0;
           }
         },
@@ -79,9 +78,9 @@
     function framesOf(name, nslots, layout = 0) { return effects[effectFor(name, layout)].frames(nslots, layout); }
     function stepMsOf(name, layout = 0) { return effects[effectFor(name, layout)].stepMs; }
 
-    // Where the wipe's bright edge is at step k, in the unit's own x (tenths of a mm); a unit in slot N sees it at head - N * WIPE_PITCH.
-    // Only for drawing the bar, so it is not part of what the tests compare.
-    function wipeHead(k) { return xMin - C.WIPE_LEAD + k * C.WIPE_SPEED; }
+    // Where the wipe's bright edge is at step k, as a sketch u in hundredths of a radius in the unit's own frame (a unit in slot N sees it at
+    // head - N * WIPE_PITCH). Only for drawing the bar, so it is not part of what the tests compare.
+    function wipeHead(k) { return uMin - C.WIPE_LEAD + k * C.WIPE_SPEED; }
 
     return { effects, frame, framesOf, stepMsOf, effectFor, wipeHead, names: Object.keys(effects), layouts: D.layouts };
   }

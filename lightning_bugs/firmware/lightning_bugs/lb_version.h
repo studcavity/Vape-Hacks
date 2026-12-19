@@ -19,7 +19,7 @@ static_assert(LB_SKETCH_ID >= 0 && LB_SKETCH_ID <= 255, "LB_SKETCH_ID is one byt
 
 #ifndef LB_FW_MAJOR
 #define LB_FW_MAJOR 0
-#define LB_FW_MINOR 7          // 0.7.0: the wipe sweeps the curved body (0.6.0: LED layouts (sketch, pnb) chosen at sync time; 0.5.0: wipe effect)
+#define LB_FW_MINOR 6          // 0.6.0: LED layouts (sketch, pnb) chosen at sync time (0.5.0: wipe effect)
 #define LB_FW_PATCH 0
 #endif
 #define LB_FW_VERSION ((uint32_t)((LB_FW_MAJOR << 16) | (LB_FW_MINOR << 8) | LB_FW_PATCH))

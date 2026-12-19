@@ -244,6 +244,12 @@
       for (let j = 0; j <= 6; j++) { const a = (a0 + 15 * j) * Math.PI / 180; pts.push([cx + rc * Math.cos(a), back + rc + rc * Math.sin(a)]); }
     return pts;
   }
+  // A point on the glass at sketch u (linear interpolation of the generated table), in tenths of a mm.
+  function surfaceAt(u) {
+    const T = D.surface, f = Math.min(Math.max((u - T.u0) / T.du, 0), T.x.length - 1), i = Math.min(Math.floor(f), T.x.length - 2), t = f - i;
+    const L = (a) => a[i] + (a[i + 1] - a[i]) * t;
+    return { x: L(T.x), depth: L(T.depth), nx: L(T.nx), ny: L(T.ny) };
+  }
   // The display glass on the plan: the long flat, the half circle, the short flat, drawn heavier than the body outline.
   function paneLine(un) {
     const pts = [[-RAD, -B.flat_long / 100], [-RAD, 0]];
@@ -319,11 +325,18 @@
         } else {
           for (let i = 0; i < 144; i++) led(...toScreen(...toWorld(un, D.u[i] / 100, D.v[i] / 100)), f[i], BLUE.has(D.region[i]));
         }
-        // the wipe's leading edge, a plane across the body: where the firmware thinks the bar is for this unit
+        // the wipe's leading edge: the line of constant sketch u on the glass, where the firmware thinks the bar is for this unit
         if (S.effect === "wipe" && S.mode !== "flat" && ks[slot] >= 0) {
-          const hx = (E.wipeHead(ks[slot]) - slot * D.consts.WIPE_PITCH) / 100;
-          const [x0, y0] = toScreen(...toWorld(un, hx, BOX.v0)), [x1, y1] = toScreen(...toWorld(un, hx, BOX.v1));
-          ctx.strokeStyle = "rgba(240,178,74,.55)"; ctx.setLineDash([4, 4]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
+          const hu = (E.wipeHead(ks[slot]) - slot * D.consts.WIPE_PITCH) / 100, g = surfaceAt(hu);
+          let p0, p1;
+          if (S.mode === "front") {
+            const cy = Math.cos(S.yaw * Math.PI / 180), sy = Math.sin(S.yaw * Math.PI / 180), sx = (g.x * cy - g.depth * sy) / 100;
+            p0 = [sx, BOX.v0]; p1 = [sx, BOX.v1];
+          } else {                                                                 // a tick across the glass, outward to inward
+            p0 = [(g.x + 4 * g.nx) / 100, (g.depth + 4 * g.ny) / 100]; p1 = [(g.x - 14 * g.nx) / 100, (g.depth - 14 * g.ny) / 100];
+          }
+          const [x0, y0] = toScreen(...toWorld(un, ...p0)), [x1, y1] = toScreen(...toWorld(un, ...p1));
+          ctx.strokeStyle = "rgba(240,178,74,.6)"; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
         }
       } else {
         // We know this numbering's ring order and its centre cluster, not where its other LEDs are: draw only those,
@@ -386,8 +399,8 @@
   $("effect").value = S.effect;
   $("effect").addEventListener("change", () => { S.effect = $("effect").value; S.t = 0; updateShow(); });
   const VIEWNOTE = {
-    front: "The display glass runs 29 mm flat (left), around the half-circle front, then 13 mm flat (right). From straight on you see the half circle; the flats are edge on and squeezed against the sides. Turn the viewing angle to look along them. LEDs facing away from the viewer are dimmed. The dashed line is the wipe's bar.",
-    top: "Plan view, viewer at the bottom; the blue line is the display glass (29 mm flat, half circle, 13 mm flat). The dashed line is the wipe plane, which is what the firmware sweeps: it crosses the half circle front to back as a viewer in front sees it, and meets each flat all at once, since the flats run parallel to it. Position along the row only; y and rotation are ignored here.",
+    front: "The display glass runs 29 mm flat (left), around the half-circle front, then 13 mm flat (right). From straight on you see the half circle; the flats are edge on and squeezed against the sides. Turn the viewing angle to look along them. LEDs facing away from the viewer are dimmed. The dashed line is the wipe's bar, a line of constant position on the sketch.",
+    top: "Plan view, viewer at the bottom; the blue line is the display glass (29 mm flat, half circle, 13 mm flat) with the sketch laid on it undistorted, the ring and digits at the middle of the front. The dashed tick is the wipe's bar, which moves at constant speed along the glass. Position along the row only; y and rotation are ignored here.",
     flat: "The sketch as drawn on paper, unrolled. This is not what the wipe sweeps any more (it sweeps the curved positions), so a bar can look uneven here.",
   };
   function setYaw(deg) {
