@@ -30,7 +30,7 @@ begins on each. The units stand upright, as in the owner's photo of someone hold
 against 51.8 mm and 35.8 mm of glass on the two sides of the apex) cannot be trusted. Real positions come from the owner's flattened-pane scan (below).
 
 **Positions from the scan (used now; tools/detect_scan_points.py, tools/register_scan.py, docs/display/`pulsex-scan-points.csv` and `pulsex-scan-positions.csv`).** The owner's flattened-pane scan (1080 x 1897 px, the
-glass laid flat with its long axis vertical; not committed) shows the LEDs' real layout: big constellation points, the digits, the X, the ring, the bolt and the droplet. Each big point is one LED (owner). The scan runs
+glass laid flat with its long axis vertical; committed as [`pulsex-pane-scan.webp`](pulsex-pane-scan.webp), sha256 `004da066074a126a880e47e204905dd18ddf68d05ab8a1231dd31a7a7d5cd7a7`; supplied by the owner on 2026-12-19 as a GitHub-hosted image, whose original author and licence we have not confirmed) shows the LEDs' real layout: big constellation points, the digits, the X, the ring, the bolt and the droplet. Each big point is one LED (owner). The scan runs
 **sketch right = scan top = the short flat**, sketch top = scan left.
 1. *Detect.* 81 big points (yellow rings with green centres and the slightly smaller plain ones), found by thresholding the yellow ink, filling the rings and opening with a 5 px disk.
 2. *Match the field LEDs* (78: sketch 62 to 73, 75, 77 to 111, 114 to 117 on the left; 118 to 143 on the right). The sketch's right field goes with the scan's top half (25 points for 26 LEDs) and its left field with the bottom half
@@ -58,5 +58,16 @@ or an off-centre ring; version 5 (ring centred, one uniform scale of 15.1 mm per
 | Body outline: back corner radius 8 mm | by eye | Only the top-down outline. |
 
 **What uses it.** Only the [simulator](../lightning-bugs/simulator.md) (`tools/gen_sim.py`): the front view (with a viewing-angle slider), the top-down plan and the flat view. The wipe's bar is drawn as the line of constant sketch position on the glass, moving at the firmware's constant speed. Because the firmware measures the row spacing in sketch units, `WIPE_PITCH` (5.2 units) is about 78 mm in the body views, which draw units that far apart.
+
+**Open items (owner, 2026-12-19, plus our own).** None of these is started.
+1. **Straighten the digits.** The icon groups are placed by a bounding box each, so the digits are only roughly square. Detect each digit's segments in the scan (white bars) and snap each digit to a plumb, square grid, the two digit columns to the same vertical line, and the segments to their true shapes.
+2. **Test on a real unit.** Light a handful of single LEDs with `lb_scan` (or the show) and compare with the scan and with the simulator: the ring against the apex, the digits against their column, and the long flat's end. Record the result next to this table.
+3. **Map the LEDs directly onto the constellations with a test firmware.** Replace the sketch-based matching for the field LEDs by observation: a probe sketch that lights one LED at a time (or in a binary-coded sequence, so a phone video can decode all 144 in seconds) and a way to record which constellation point lights. That gives byte number to scan point with no sketch in between, and settles the 77 matched, 1 predicted and 4 unused points. It also tells us whether the plain medium dots and the fans of tiny dots are LEDs.
+4. **Per-segment icons.** Detect the X strokes (blue), the bolt and droplet, and the ring's 14 sectors (green clusters) in the scan, so icon LEDs have their own positions and not a box position; verify the segment order inside the digits.
+5. **Dewarp the scan.** The foil is creased and the scan is slightly skewed (see the curved edge near the bottom and the unevenly spaced rows): fit a smooth warp from the scan to a flat plane using the regular dot rows before reading positions off it.
+6. **Calibrate the scale.** `PX_PER_MM` (18.6) is derived from the glass edge and the apex; a ruler or a known feature (the digit height, the flex's pad pitch, the connector) would confirm or replace it. Same for the apex: confirm the ring centre is exactly dead centre.
+7. **Unused scan points and fans.** Four big points are matched to no sketch LED, and the corner fans of tiny dots (probably one LED per fan, or per row) are not in the table; decide what they are.
+8. **Hand the positions to the firmware, if wanted.** The wipe still sweeps the flat sketch; sweeping from the real positions (or from distance along the glass) is possible once the positions are trusted, but the owner wants constant speed, so it would need design.
+9. **Keep the simulator honest.** Show each LED's `source` (matched, predicted or group) in the page so shaky positions are visible, and re-run `tools/register_scan.py` after any change to the points.
 
 **To check on real units.** Light a unit with `lb_scan` or the show and compare the simulator's front and 45-degree views with it; in particular check where the ring sits relative to the apex.

@@ -2,8 +2,7 @@
 """Find the big constellation points in the owner's flattened-pane scan and write docs/display/pulsex-scan-points.csv.
 
 Each big point in the constellation is one LED (owner, 2026-12-19). Needs `pip install numpy scipy pillow` (not project dependencies; this is a
-one-off analysis, its output is committed). Usage: detect_scan_points.py SCAN_IMAGE. The scan itself (a 1080 x 1897 px image supplied by the owner)
-is not committed. Method: threshold the yellow ink, close and fill the green-centred rings, open with a disk of radius 5 px so the small dots and the
+one-off analysis, its output is committed). Usage: detect_scan_points.py [SCAN_IMAGE] (default: docs/display/pulsex-pane-scan.webp, the 1080 x 1897 px scan the owner supplied). Method: threshold the yellow ink, close and fill the green-centred rings, open with a disk of radius 5 px so the small dots and the
 thin constellation lines vanish, and take the centre of each remaining blob.
 """
 import csv
@@ -14,7 +13,8 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-OUT = Path(__file__).resolve().parent.parent.parent / "docs" / "display" / "pulsex-scan-points.csv"
+DOCS = Path(__file__).resolve().parent.parent.parent / "docs" / "display"
+OUT, SCAN = DOCS / "pulsex-scan-points.csv", DOCS / "pulsex-pane-scan.webp"
 GLASS_TOP_PX = 240            # the scan's strip above this row is the flex PCB, not glass
 
 
@@ -42,4 +42,4 @@ def main(path):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1] if len(sys.argv) > 1 else SCAN)
