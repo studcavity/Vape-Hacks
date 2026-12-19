@@ -1,5 +1,6 @@
 ## 2026-12-19
 
+- `tooling/swd-wiring.md`: reversing the USB-C harness is the first thing to try when a unit stops answering SWD.
 - Dumped the stock flash of pink&blue and Blackberry Blueberry (both verified and copied out by the owner); recorded in `lightning-bugs/units.md`.
 - Owner: the canary ("Orange Fucking Fab"), pink&blue and Blackberry Blueberry are regular Pulse X, not Jam, and all sealed. Reworded the display docs (the sketch numbering is the Pulse X's; upstream's tables are the Jam's, untested) and added `lightning-bugs/units.md`.
 - Wipe effect (id 2, firmware 0.5.0) and the multi-unit simulator `lightning_bugs/sim/lb_sim.html`; `sketch_pos.h` moved next to the show so both use it. Test runs: `--every 15`.
