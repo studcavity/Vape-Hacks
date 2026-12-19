@@ -64,6 +64,8 @@ Known stock images (the sha256 is of the dump with the data page blanked):
 | 5 | 32 and 49, upstream's bolt and droplet | both the bolt and the droplet light (as upstream says) |
 | 6 onward | outer ring, bars, columns | "disordered" (not detailed) |
 
+**`lb_scan` byte lap on pink&blue, first partial report (owner, 2026-12-19, more to come):** byte 33 is the **lightning bolt**; bytes 34 to 45 are the **ring**; bytes 45 to 48 are the **X** (the report lists 45 in both, so 45 is either a ring LED or an X stroke, to be settled); byte 49 is the **droplet(s)**. That explains scene 3 above: upstream's "ring" 33 to 45 contains the bolt (33) and an X arm (45), so it lit a bolt, part of a ring and an X stroke, and the rest of the ring is elsewhere (the right-hand LEDs that did not light). Byte 32, which scene 5 lit with 49, is not yet identified (scene 5 showed "lightning and drops").
+
 So pink&blue agrees with upstream for the digits, the bolt (32), the droplet (49) and the three centre strokes, and **disagrees for the ring table**. That is neither the `sketch` numbering (where bytes 16 to 27 are the X, and the bolt and droplet are 28/29 and 60/61) nor upstream's `HALO_MAP` as written. Upstream's other tables (outer ring, bars, columns) are probably also off. A byte-by-byte `lb_scan` of pink&blue is the way to get the real table; until then the `jam` layout's ring in the firmware is known to be partly wrong, so a `jam` unit's comet will look incomplete.
 
 **What the dumps do not show.** Both images have the same stack pointer (`0x20000A78`), reset vector (`0x080000D9`) and extent (61,568 bytes). Whether pink&blue is a Pulse X that ships the Jam image or is a Jam sold or labelled as a Pulse X is **not known** from the dump: the image alone cannot say.
