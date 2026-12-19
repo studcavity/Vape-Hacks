@@ -9,6 +9,8 @@
 * [Effects and per-unit slots](effects-and-slots.md) - How a unit gets a slot in a row and an effect at sync time, the effect table, the chaser and the left-to-right wipe.
 * [Multi-unit simulator](simulator.md) - An offline page that plays the real effects on any arrangement of units, and how its frames are checked against the firmware.
 
+* [Plan: curved-body geometry](plan-curved-geometry.md) - A plan for another session: make the wipe and the simulator follow the display's wrap around the vape; inputs still needed from the owner.
+
 ## Review
 * [Code review, 2026-11-19](../../lightning_bugs/assessments/2026-11-19-code-review/index.md) - Its own OKF bundle: four defects fixed, three open, plus hardware and tooling risks.
 

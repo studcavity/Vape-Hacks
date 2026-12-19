@@ -1,5 +1,6 @@
 ## 2026-12-19
 
+- Wrote `lightning-bugs/plan-curved-geometry.md`, a plan for modelling the vape's wrapped display (not started).
 - Compared the stock dumps: pink&blue is upstream's Jam image (LED numbering J), Blackberry Blueberry is a different image with the sketch numbering (S). New `hardware/revisions.md`.
 - `tooling/swd-wiring.md`: reversing the USB-C harness is the first thing to try when a unit stops answering SWD.
 - Dumped the stock flash of pink&blue and Blackberry Blueberry (both verified and copied out by the owner); recorded in `lightning-bugs/units.md`.
