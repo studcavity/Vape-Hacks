@@ -4,6 +4,7 @@ Needs g++; skipped without one."""
 import pathlib
 import shutil
 import subprocess
+import sys
 
 import pytest
 
@@ -98,9 +99,12 @@ def dump_frames(exe, effect, nslots, layout=0):
 
 
 def sketch_u():
+    """Each LED's position across the curved front, tenths of a mm: what the wipe sweeps (tools/body_geometry.py)."""
     import csv
+    sys.path.insert(0, str(LB / "tools"))
+    import body_geometry as geo
     rows = csv.DictReader((LB.parent / "docs" / "display" / "pulsex-sketch-coords.csv").open())
-    return [round(float(r["u"]) * 100) for r in rows]
+    return [geo.led(float(r["u"]), float(r["v"]))["x"] for r in rows]
 
 
 WIPE, PITCH = 2, 520
@@ -150,7 +154,7 @@ def test_wipe_ends_dark_and_has_a_fading_tail(effects_exe):
     frames = dump_frames(effects_exe, WIPE, n)
     total = render(effects_exe, WIPE, n)[1]
     assert not any(frames[(s, total - 1)][i] == 255 for s in range(n) for i in range(144)), "the head has left"
-    mid = frames[(0, 40)]
+    mid = frames[(0, 15)]
     assert 255 in mid and any(0 < v < 255 for v in mid), "bright head plus a graded tail"
 
 
