@@ -9,47 +9,42 @@ sys.path.insert(0, str(LB / "tools"))
 import body_geometry as geo  # noqa: E402
 
 ROWS = list(csv.DictReader((LB.parent / "docs" / "display" / "pulsex-sketch-coords.csv").open()))
+US = [float(r["u"]) for r in ROWS]
+VS = [float(r["v"]) for r in ROWS]
 
 
-def mean_u(region):
-    us = [float(r["u"]) for r in ROWS if r["region"] == region]
-    return (min(us) + max(us)) / 2
+def test_the_extent_constants_are_the_csv_extent():
+    assert (geo.U_LEFT, geo.U_RIGHT) == (min(US), max(US))
+    assert (geo.V_TOP, geo.V_BOTTOM) == (min(VS), max(VS))
 
 
-def test_the_ring_and_the_digits_are_dead_centre_on_the_front():
-    for region in ("halo", "digit-top", "digit-bottom"):
-        p = geo.led(mean_u(region), 0)
-        assert abs(p["x"]) <= 15, f"{region} is within 1.5 mm of the middle of the front"
-        assert p["ny"] > 0.99, "and faces the viewer"
+def test_the_leds_cover_the_whole_glass_from_one_uniform_scale():
+    left, right = geo.led(geo.U_LEFT, 0), geo.led(geo.U_RIGHT, 0)
+    assert (left["x"], left["depth"]) == (-145, -290), "the far end of the 29 mm flat"
+    assert (right["x"], right["depth"]) == (145, -130), "the far end of the 13 mm flat"
+    assert left["ny"] == right["ny"] == 0, "both ends are on the flats, facing sideways"
+    height = (geo.led(0, geo.V_TOP)["z"] - geo.led(0, geo.V_BOTTOM)["z"]) / 10
+    assert abs(height - geo.HEIGHT) < 0.5, "the sketch's height lands on the window's 76 mm with the same scale as across"
+    assert abs((geo.U_RIGHT - geo.U_LEFT) / (geo.V_BOTTOM - geo.V_TOP) - geo.S_TOTAL / geo.HEIGHT) < 0.01, "same aspect as the glass"
 
 
-def test_the_sketch_is_laid_on_undistorted():
-    """Equal sketch distance is equal distance along the glass, across and down alike (on the arc, chord ~ arc near the apex)."""
-    a, b = geo.led(geo.U0, 0), geo.led(geo.U0 + 0.1, 0)
-    assert abs(math.hypot(b["x"] - a["x"], b["depth"] - a["depth"]) - geo.MM_PER_U) <= 1       # 0.1 u = 1 mm = 10 tenths
-    assert geo.led(0, 1)["z"] - geo.led(0, 0)["z"] == -round(geo.MM_PER_U * 10)
-
-
-def test_the_glass_is_29_flat_then_a_half_circle_then_13_flat():
-    arc = math.pi * geo.R
-    u_left_tangent = geo.U0 - arc / 2 / geo.MM_PER_U
-    u_right_tangent = geo.U0 + arc / 2 / geo.MM_PER_U
-    far_left = geo.led(u_left_tangent - geo.FLAT_LONG / geo.MM_PER_U, 0)
-    assert (far_left["x"], far_left["depth"]) == (-145, -290)
-    far_right = geo.led(u_right_tangent + geo.FLAT_SHORT / geo.MM_PER_U, 0)
-    assert (far_right["x"], far_right["depth"]) == (145, -130)
-    assert geo.led(u_left_tangent - 1, 0)["ny"] == 0 and geo.led(u_right_tangent + 1, 0)["ny"] == 0, "the flats face sideways"
+def test_one_scale_everywhere_no_piecewise_stretching():
+    """Arc length along the glass is exactly proportional to u (walk the path and measure it)."""
+    def arc_from_left(u):
+        p = geo.led(u, 0)
+        if p["nx"] == -1.0 and p["ny"] == 0.0:
+            return geo.FLAT_LONG - math.hypot(p["x"] / 10 + geo.R, p["depth"] / 10)
+        if p["nx"] == 1.0 and p["ny"] == 0.0:
+            return geo.FLAT_LONG + math.pi * geo.R + math.hypot(p["x"] / 10 - geo.R, p["depth"] / 10)
+        th = math.atan2(p["x"] / 10, p["depth"] / 10)                   # angle from the apex
+        return geo.FLAT_LONG + geo.R * (th + math.pi / 2)
+    for u in (-1.5, -0.7, 0.0, 0.4, 1.2):
+        assert abs(arc_from_left(u) - geo.MM_PER_U * (u - geo.U_LEFT)) < 0.25, u
 
 
 def test_x_never_goes_backward_along_the_glass():
-    xs = [geo.led(u / 20, 0)["x"] for u in range(-50, 54)]
+    xs = [geo.led(u / 20, 0)["x"] for u in range(-43, 48)]
     assert xs == sorted(xs)
-
-
-def test_the_whole_sketch_is_on_the_glass_with_the_right_side_barely_past_the_curve():
-    ends = [float(r["u"]) for r in ROWS]
-    assert geo.led(min(ends), 0)["x"] > -145, "the left end is still on the half circle"
-    assert geo.led(max(ends), 0)["depth"] >= -20, "the right end is within 2 mm of the end of the curve"
 
 
 def test_the_surface_table_agrees_with_the_model():

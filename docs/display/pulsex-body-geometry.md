@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: "Pulse X body geometry: the display glass wraps the front"
-description: "Where the 144 LEDs sit on the display glass of a Geek Bar Pulse X (29 mm flat, half circle, 13 mm flat), with the sketch laid on undistorted: the owner's measurements, assumptions, and why the firmware does not use it."
+description: "Where the 144 LEDs sit on the display glass of a Geek Bar Pulse X (29 mm flat, half circle, 13 mm flat): the sketch fitted by one uniform scale, the ring-off-centre tension, and why the firmware does not use it."
 tags: [display, geometry, leds, wipe, simulator, unverified]
 generated: { by: "claude-code/claude-sonnet-5-5", at: "2026-12-19T00:00:00Z" }
 sources:
@@ -26,26 +26,30 @@ This page records the model that fixes that. The numbers live in one file, [`lig
 **perfect semicircle** of diameter 29 mm (radius 14.5 mm). The display glass runs about **29 mm flat on the long (left) side** and about **13 mm flat on the short (right) side** before the curve
 begins on each. The units stand upright, as in the owner's photo of someone holding one.
 
-**Our model (third version; the owner steered each change).** The sketch is laid on the glass **undistorted**: one halo-ring radius is `MM_PER_U` = 10 mm both across and down, and the point `U0` = -0.05
-(between the halo ring, centred at u 0.00, and the digit columns, at about -0.10) sits at the **apex** of the half circle, because the owner says the ring and the digits are dead centre on the front and
-vertically in line. Sketch distance to the right of the apex is distance along the glass path, in the plan view (viewer in front): the long flat on the left (`x = -R`, running front to back), the half
-circle (arc 45.6 mm, apex nearest the viewer), the short flat on the right (`x = +R`). The sketch is 4.5 units (45 mm) wide, so it fills the half circle and reaches about 1.4 mm onto the short flat; the
-29 mm and 13 mm flats are mostly glass beyond the LEDs. Each LED gets `x`, `depth`, an outward normal and a height; an LED's **facing** for a viewer at plan angle `psi` from straight on is
-`normal . (sin psi, cos psi)`, which the simulator uses to squeeze and dim it.
+**Our model (fourth version; the owner steered each change).** The sketch is fitted onto the display glass by **one translation and one uniform scale of the whole array**, never by stretching parts of it
+(the owner's rule). The glass is a path in the plan view (viewer in front): the 29 mm long flat on the left (`x = -R`, running front to back), the half circle (arc 45.6 mm, apex nearest the viewer),
+the 13 mm short flat on the right; 87.6 mm in all. The owner's photos show LEDs over almost all of the glass on the left and all of it on the right (a smaller window), so the sketch's outermost LEDs go at the
+two ends of the glass. The sketch's bounding box is 4.50 x 3.89 units and the glass window is 87.6 x 76 mm: **the aspect ratios agree to 0.2 % (1.155 and 1.153)**, so the same single scale,
+`MM_PER_U` = 19.46 mm per halo-ring radius, also puts the top and bottom LEDs at the top and bottom of the 76 mm window. Each LED gets `x`, `depth`, an outward normal and a height; an LED's **facing** for a
+viewer at plan angle `psi` from straight on is `normal . (sin psi, cos psi)`, which the simulator uses to squeeze and dim it.
 
-*History.* Version 1 put the LEDs only on the half circle, symmetrically, and swept the projected position `x`; version 2 stretched the whole sketch across all 87.6 mm of glass. The owner rejected both: the
-ring and digits must be dead centre, and the **wipe must keep the constant speed it has in firmware 0.5/0.6** (a sweep of the flat sketch), because the units are watched from the left and at 45 degrees, not just
-the front, so a sweep tied to one viewing direction looks stretched and time-distorted from the others. So **the firmware does not use this model at all**; it only makes the simulator draw where LEDs really are.
+**A tension to know about.** With that fit the halo ring (sketch u = 0.00) lands about **10 mm (40 degrees of arc) toward the long side of the apex**, not dead centre on the front as the owner describes. The
+sketch has 2.13 units left of the ring and 2.37 to the right, but the glass has 51.8 mm on the long side of the apex and 35.8 mm on the short side (a 1.45 : 1 ratio, against the sketch's 0.9 : 1), so
+no single scale and shift can both centre the ring and reach both glass ends. The flattened-pane scan the owner supplied agrees with the glass numbers (ring 660 px from the short end, 1000 px or more from the long end).
+The sketch's asymmetry is therefore the inaccurate part. Two other single-scale fits, both rejected for now: apex at the ring with the scale set by the short side (LEDs cover only 59 % of the long flat), or by the long side
+(LEDs would run 24 mm past the short end).
+
+*History.* Version 1 put the LEDs only on the half circle, symmetrically, and swept the projected position `x`; version 2 was this same fit (rejected then because the ring was off-centre); version 3 laid the sketch at
+10 mm per unit with the ring at the apex (rejected: the LEDs did not cover the glass). Alongside, the owner rejected a wipe tied to physical `x`: the units are watched from the left and at 45 degrees, so the **wipe keeps the
+constant speed it has in firmware 0.5/0.6** (a sweep of the flat sketch). **The firmware does not use this model at all**; it only makes the simulator draw where LEDs really are.
 
 **What is assumed, not measured (low confidence, change in `body_geometry.py` and regenerate).**
 
 | Assumption | Value | Why |
 |---|---|---|
-| Undistorted scale (`MM_PER_U`) | 10 mm per halo-ring radius, across and down | The lit column (top digits to droplet) then spans about 39 mm, near the product photo; and the sketch then just fits the half circle. |
-| Apex at sketch u -0.05 | `U0` | Ring and digits are dead centre (owner). |
-| Body's vertical centre 5 mm above the lit column's | by eye | Only affects the drawn body outline. |
-| Back corner radius 8 mm | by eye | Only the top-down outline. |
+| The sketch's extent is the glass window | outermost LEDs at the glass ends and the window's top and bottom | The owner's photos, and the matching aspect ratio. Then `MM_PER_U` = 87.6 mm / 4.50 = 19.46. |
+| Body outline: back corner radius 8 mm | by eye | Only the top-down outline. |
 
-**What uses it.** Only the [simulator](../lightning-bugs/simulator.md) (`tools/gen_sim.py`): the front view (with a viewing-angle slider), the top-down plan and the flat view. The wipe's bar is drawn as the line of constant sketch position on the glass, moving at the firmware's constant speed.
+**What uses it.** Only the [simulator](../lightning-bugs/simulator.md) (`tools/gen_sim.py`): the front view (with a viewing-angle slider), the top-down plan and the flat view. The wipe's bar is drawn as the line of constant sketch position on the glass, moving at the firmware's constant speed. Because the firmware measures the row spacing in sketch units, `WIPE_PITCH` (5.2 units) is about 101 mm on the glass, and the body views draw units that far apart.
 
-**To check on real units.** Compare the simulator's front view, and the view from 45 degrees, with a lit unit. Measuring the lit column's height in mm would replace the main assumption.
+**To check on real units.** Light a unit with `lb_scan` or the show and compare the simulator's front and 45-degree views with it; in particular check where the ring sits relative to the apex.
