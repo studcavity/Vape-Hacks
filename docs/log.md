@@ -1,3 +1,7 @@
+## 2026-12-19
+
+- `display/pulsex-sketch-layout.md` and `pulsex-sketch-coords.csv`: our own approximate LED positions read from the sm2013-vapehack sketch; records the numbering conflict with our byte map.
+
 ## 2026-12-08
 
 - `lightning-bugs/effects-and-slots.md`: per-unit slot and effect table (chaser); `show_cfg` word amends wire format 4.0.
