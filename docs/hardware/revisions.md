@@ -51,6 +51,21 @@ Known stock images (the sha256 is of the dump with the data page blanked):
 
 **Reading a dump later:** `lb_flash.py classify backups/NAME.bin` (no probe).
 
+## What pink&blue showed under the probe (2026-12-19, owner's observations)
+
+`lb_sweep`'s MID band ("J") plays upstream's tables on a unit. On pink&blue, scene by scene:
+
+| Scene | Bytes (upstream's meaning) | Seen |
+|---|---|---|
+| 1 | 0 to 15, top digits | looks right |
+| 2 | 16 to 31, bottom digits | looks right |
+| 3 | 33 to 45, upstream's 13-LED ring | **wrong**: part of the ring plus the top-left arm of the X; ring LEDs missing on the right |
+| 4 | 46, 47, 48, upstream's centre | part of the X, nothing else (so these are X strokes, as upstream says) |
+| 5 | 32 and 49, upstream's bolt and droplet | both the bolt and the droplet light (as upstream says) |
+| 6 onward | outer ring, bars, columns | "disordered" (not detailed) |
+
+So pink&blue agrees with upstream for the digits, the bolt (32), the droplet (49) and the three centre strokes, and **disagrees for the ring table**. That is neither the `sketch` numbering (where bytes 16 to 27 are the X, and the bolt and droplet are 28/29 and 60/61) nor upstream's `HALO_MAP` as written. Upstream's other tables (outer ring, bars, columns) are probably also off. A byte-by-byte `lb_scan` of pink&blue is the way to get the real table; until then the `jam` layout's ring in the firmware is known to be partly wrong, so a `jam` unit's comet will look incomplete.
+
 **What the dumps do not show.** Both images have the same stack pointer (`0x20000A78`), reset vector (`0x080000D9`) and extent (61,568 bytes). Whether pink&blue is a Pulse X that ships the Jam image or is a Jam sold or labelled as a Pulse X is **not known** from the dump: the image alone cannot say.
 
 **Per-unit data page.** `0xF000` onwards holds records of the form `aa 55 aa 55 <4 bytes> 78 56 34 12` (a counter or timestamp the stock firmware writes). It differs per unit, and it is *not* part of the image. Mask it (take bytes `0x0000` to `0xEFFF`) before comparing or hashing images: pink&blue and the upstream Jam backup then have the same sha256 `c71b0e3dbe97…`; Blackberry Blueberry's is `aff8d5a694ca…`. Our flash writes only the first 20 KB, so this page survives a flash.
