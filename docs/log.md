@@ -1,5 +1,11 @@
 ## 2026-12-19
 
+- Wrote `lightning-bugs/plan-curved-geometry.md`, a plan for modelling the vape's wrapped display (not started).
+- Compared the stock dumps: pink&blue is upstream's Jam image (LED numbering J), Blackberry Blueberry is a different image with the sketch numbering (S). New `hardware/revisions.md`.
+- `tooling/swd-wiring.md`: reversing the USB-C harness is the first thing to try when a unit stops answering SWD.
+- Dumped the stock flash of pink&blue and Blackberry Blueberry (both verified and copied out by the owner); recorded in `lightning-bugs/units.md`.
+- Owner: the canary ("Orange Fucking Fab"), pink&blue and Blackberry Blueberry are regular Pulse X, not Jam, and all sealed. Reworded the display docs (the sketch numbering is the Pulse X's; upstream's tables are the Jam's, untested) and added `lightning-bugs/units.md`.
+- Wipe effect (id 2, firmware 0.5.0) and the multi-unit simulator `lightning_bugs/sim/lb_sim.html`; `sketch_pos.h` moved next to the show so both use it. Test runs: `--every 15`.
 - `display/led-frame-layout.md` rewritten to the confirmed numbering; the light show now draws the 14-sector halo and X logo (`pulsex_map.h`), firmware 0.4.1, comet 6.3 s. `lb_sweep` S confirmed by the owner.
 - `display/`: canary spot checks (bytes 16, 28, 40) match the third-party numbering, not upstream's tables; `led-frame-layout.md` now warns.
 - `display/pulsex-sketch-layout.md`: first canary result from `lb_scan`: one byte = one LED, value = brightness (not bit-addressed).

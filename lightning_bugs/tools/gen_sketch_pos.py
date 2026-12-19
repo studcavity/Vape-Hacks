@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate firmware/lb_sweep/sketch_pos.h from docs/display/pulsex-sketch-coords.csv.
+"""Generate firmware/lightning_bugs/sketch_pos.h (shared by the show and lb_sweep) from docs/display/pulsex-sketch-coords.csv.
 
 The CSV is our own approximate reading of a third-party sketch (docs/display/pulsex-sketch-layout.md): one row per
 sketch LED number 0..143 with x/y in units of one halo-ring radius. The firmware wants plain tables, so this turns
@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CSV = ROOT.parent / "docs" / "display" / "pulsex-sketch-coords.csv"
-OUT = ROOT / "firmware" / "lb_sweep" / "sketch_pos.h"
+OUT = ROOT / "firmware" / "lightning_bugs" / "sketch_pos.h"
 REGIONS = ["digit-top", "digit-bottom", "x-logo", "bolt", "halo", "blob", "field-left", "field-right"]
 
 

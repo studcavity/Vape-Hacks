@@ -5,7 +5,11 @@
 * [Hourly resync, visit log and report](hourly-resync-and-log.md) - The routine visit workflow: first sync, `resync` each time you plug in, the JSONL log, temperature capture and `report`.
 * [Sync block wire format and compatibility](wire-format-and-compat.md) - How a unit reports its wire format, firmware version and model, and how the host reads any version through lb_catalog.py.
 * [Sketch ids](sketch-ids.md) - Which header byte says which sketch a unit runs, the id <-> sketch table, and how a sketch gets its own version.
-* [Effects and per-unit slots](effects-and-slots.md) - How a unit gets a slot in a row and an effect at sync time, the effect table, and the chaser.
+* [Units](units.md) - The physical units we flash (all regular Pulse X, sealed): names, which is the canary, and what has been checked on which.
+* [Effects and per-unit slots](effects-and-slots.md) - How a unit gets a slot in a row and an effect at sync time, the effect table, the chaser and the left-to-right wipe.
+* [Multi-unit simulator](simulator.md) - An offline page that plays the real effects on any arrangement of units, and how its frames are checked against the firmware.
+
+* [Plan: curved-body geometry](plan-curved-geometry.md) - A plan for another session: make the wipe and the simulator follow the display's wrap around the vape; inputs still needed from the owner.
 
 ## Review
 * [Code review, 2026-11-19](../../lightning_bugs/assessments/2026-11-19-code-review/index.md) - Its own OKF bundle: four defects fixed, three open, plus hardware and tooling risks.

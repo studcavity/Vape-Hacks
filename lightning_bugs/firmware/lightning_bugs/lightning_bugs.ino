@@ -1,5 +1,6 @@
 /*
- * Lightning Bugs — synchronized light show for the Geek Bar Pulse X Jam
+ * Lightning Bugs — synchronized light show for the Geek Bar Pulse X
+ * (the LED numbering is the Pulse X's, verified on the canary; a Pulse X Jam may number its LEDs differently)
  * (PY32F030EK28 + PLS916H LED driver).
  *
  * Every device synced with host/lb_sync.py runs the same show at the same
@@ -34,6 +35,7 @@
 #include <string.h>
 #include "matrix_map.h"
 #include "pulsex_map.h"
+#include "sketch_pos.h"
 #include "lb_sync.h"
 #include "lb_show.h"
 
@@ -43,6 +45,11 @@
 #define COMET_FRAMES   (LB_RING_COUNT * COMET_LAPS)        // 126 frames, 6.3 s
 #define CHASER_STEP_MS 25
 #define CHASER_DWELL   2                                   // steps each unit stays lit: 50 ms
+#define WIPE_STEP_MS   20
+#define WIPE_SPEED     10                                  // head moves this far per step: 0.10 halo radii = 5 radii/s
+#define WIPE_PITCH     520                                 // slot N's display centre is N * this to the right of slot 0's
+#define WIPE_LEAD      6                                   // full-brightness leading edge ahead of the head
+#define WIPE_TAIL      70                                  // fade length behind the head (all in hundredths of a halo radius)
 #define LED_WAKE_LEAD_MS 100                               // power the LED driver this long before a show
 
 // ─── PLS916H bit-bang SPI (PA9 = SCK, PA12 = MOSI) ───────────────────────────
@@ -223,10 +230,31 @@ static void chaserRender(const ShowCtx &c) {
     }
 }
 
+// Wipe: a bright bar with a fading tail sweeps left to right across the whole row, over every LED of every
+// unit, as if the row were one display. Slot N sits N * WIPE_PITCH to the right of slot 0 (arrange the units left
+// to right in slot order, about that far apart centre to centre); LED positions are in sketch_pos.h. The bar
+// starts just left of slot 0 and ends when its tail has cleared the last unit.
+static int16_t wipeUMin() { int16_t m = SKP_U[0]; for (int i = 1; i < 144; i++) if (SKP_U[i] < m) m = SKP_U[i]; return m; }
+static int16_t wipeUMax() { int16_t m = SKP_U[0]; for (int i = 1; i < 144; i++) if (SKP_U[i] > m) m = SKP_U[i]; return m; }
+static uint32_t wipeFrames(const ShowCtx &c) {
+    int32_t n = c.nslots ? c.nslots : 1;
+    int32_t span = (n - 1) * WIPE_PITCH + wipeUMax() - wipeUMin() + WIPE_LEAD + WIPE_TAIL;
+    return (uint32_t)(span / WIPE_SPEED + 1);
+}
+static void wipeRender(const ShowCtx &c) {
+    int32_t head = wipeUMin() - WIPE_LEAD + (int32_t)c.k * WIPE_SPEED;
+    int32_t off  = (int32_t)c.slot * WIPE_PITCH;
+    for (int i = 0; i < 144; i++) {
+        int32_t d = head - (SKP_U[i] + off);                       // > 0: the head has passed this LED
+        frame[i] = d < -WIPE_LEAD ? 0 : d <= 0 ? 0xFF : d < WIPE_TAIL ? (uint8_t)(255 * (WIPE_TAIL - d) / WIPE_TAIL) : 0;
+    }
+}
+
 #define EFFECT_COMET 0
 static const Effect EFFECTS[] = {
     { COMET_STEP_MS,  cometFrames,  cometRender  },        // 0
     { CHASER_STEP_MS, chaserFrames, chaserRender },        // 1
+    { WIPE_STEP_MS,   wipeFrames,   wipeRender   },        // 2
 };
 
 // The effect and context the host configured (adopted with the last sync).

@@ -1,0 +1,46 @@
+---
+type: Reference
+title: "Units"
+description: "The physical units we flash: all regular Geek Bar Pulse X, all sealed; which one is the canary and what has been checked on which."
+tags: [lightning-bugs, units, canary, pulse-x]
+generated: { by: "claude-code/claude-sonnet-5-5", at: "2026-12-19T00:00:00Z" }
+sources:
+  - id: owner
+    resource: conversation with the units' owner, 2026-12-19
+    title: Owner's statement of models and names
+  - id: flash-py
+    resource: https://github.com/studcavity/Vape-Hacks/blob/main/lightning_bugs/tools/lb_flash.py
+    title: lb_flash.py (canary-first policy, .lb_canary.json)
+---
+
+All three units are regular **Geek Bar Pulse X** (not the Pulse X **Jam** that the upstream project targets), and all are **sealed**.[^owner]
+
+| Name (owner's) | Short UID | Model | State |
+|---|---|---|---|
+| Orange Fucking Fab | `18-54bdc600` | Pulse X | **The canary.** Wired for SWD; a flash backup exists (owner holds it). Has run `lb_scan`, `lb_sweep`, the light show 0.4.1 and 0.5.0 (comet and wipe watched and correct). Slot 0 of 3. Sketch-numbering family. |
+| pink&blue | `0c-567f4f00` | Pulse X (its stock image is upstream's *Jam* image, see [revisions](../hardware/revisions.md)) | Not used before as far as the repo records. Flashed with 0.5.0 (build `813846fc`) on 2026-12-19; slot 1 of 3. **Stock flash dumped 2026-12-19** (65536 B, 2 identical reads, sha256 `91211743388da5ecb9edbd8d8b239a64c6220306d895559ef5658e36eec09298`, connected on poll attempt 65). Copy held by the owner, checksum verified. |
+| Blackberry Blueberry | `0d-59b10b01` | Pulse X (sketch-numbering image) | Not used before as far as the repo records. Flashed with 0.5.0 (build `813846fc`) on 2026-12-19; slot 2 of 3. **Stock flash dumped 2026-12-19** (65536 B, 2 identical reads, sha256 `fb84bcc8dd996d130bdf88c025597d1b8f752b5d818dd93deda7872beab1f582`, poll attempt 513). Copy held by the owner, checksum verified. |
+
+**Row order for the wipe (owner, 2026-12-19), left to right = slot:** 0 Orange Fucking Fab, 1 pink&blue, 2 Blackberry Blueberry (`--nslots 3`, about 5.2 halo radii centre to centre).
+
+**What "canary" means here.** `lb_flash.py` flashes a sealed unit only with a build that has already passed on the canary (recorded by hash in the git-ignored `.lb_canary.json`).[^flash-py]
+Because the canary and the new units are the same model, a canary pass is meaningful for them. It would not be for a Jam.
+
+**Checked on a Pulse X (the canary):** the MCU is a PY32F030 flashed as `py32f030x8`; the PLS916H display protocol works; the LED numbering is the third-party Pulse X sketch's, not upstream's
+([layout](../display/led-frame-layout.md)).
+
+**Decision (owner, 2026-12-19):** with the backups safe, the new units get the show without first running the README's canary-only power checks below. The risk is accepted, not removed.
+
+**Not checked (README's canary-only list):** that "USB input" follows plugging, that each slide-switch position wakes the unit from sleep, that SWD and `millis()` are right after a wake, and that the 3.60 V
+low-battery latch behaves. Until they are, a sealed unit is exposed to the 3.40 V floor as its only protection if one of the assumptions is wrong.
+
+The dumps live outside this repo (`backups/*.bin` is git-ignored and the sandbox is ephemeral). Both start with the same stack pointer (`0x20000a78`) and reset vector (`0x080000d9`) and are about 61.5 KB long; they differ in about 27,700 bytes, so they are not identical images.
+
+**Flashing the new units (2026-12-19).** The sealed-unit gate wants the exact canary-tested binary, and the binary embeds the git commit it was built from, so any commit after the canary flash makes it stale. The units were flashed from a detached checkout at the tested commit `813846f` (rebuilt byte-identical, sha256 `1f70f785597b…`), not from the branch tip.
+
+**A Pulse X Jam** is untested: its LED numbering may follow upstream's tables, and the show would then draw the wrong LEDs. Add a model id before flashing one (`lb_catalog.py`), and run `lb_sweep` (MID band, J) on it first.
+
+[^owner]: Owner's statement of models and names
+[^flash-py]: lb_flash.py (canary-first policy, .lb_canary.json)
+
+**Known problem:** pink&blue's LEDs look disordered under the show because it is J-numbered and the show draws S numbering; see [revisions](../hardware/revisions.md).

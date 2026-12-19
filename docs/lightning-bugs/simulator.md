@@ -1,0 +1,35 @@
+---
+type: Procedure
+title: "Multi-unit simulator"
+description: "Open lb_sim.html to see the real light-show effects on several units in any arrangement; how it is generated and how its frames are checked against the firmware."
+tags: [lightning-bugs, simulator, effects, wipe]
+generated: { by: "claude-code/claude-sonnet-5-5", at: "2026-12-19T00:00:00Z" }
+sources:
+  - id: sim
+    resource: https://github.com/studcavity/Vape-Hacks/tree/main/lightning_bugs/sim
+    title: lightning_bugs/sim (lb_effects.js, lb_sim.template.html)
+  - id: coords
+    resource: https://github.com/studcavity/Vape-Hacks/blob/main/docs/display/pulsex-sketch-coords.csv
+    title: pulsex-sketch-coords.csv (our approximate LED positions)
+---
+
+`lightning_bugs/sim/lb_sim.html` is one self-contained file: open it in any browser, no server and no network.[^sim] It draws several Pulse X units, each LED at its
+position from [our coordinates](../display/pulsex-sketch-layout.md), and plays the show's effects (comet, chaser, wipe) on them.
+
+- **Arrangement.** Presets (row at the firmware's spacing, wide row, column, grid, ring, row with alternate units upside down), or drag units, edit x, y and rotation
+  in the table, add or remove units. Up/down arrows renumber slots; "Slots by x" sorts them left to right.
+- **Playback.** Pause, scrub step by step, speed 0.25 to 2x, and the dark gap between shows (set it to your `--every` minus the show length).
+- **What it can and cannot show.** The firmware knows a unit's **slot** and the **slot count** only, never where units are. The page feeds each unit exactly those two
+  numbers, so it shows what the units will really do. A wipe over units that are not a left-to-right row at about 5.2 radii looks wrong, and the page says so; that is the
+  firmware, not a bug in the page. Positions are approximate (read by eye from a hand-drawn sketch), and colours are indicative (digits, X, bolt and droplet blue; halo and dot
+  fields green).
+
+**Files.** `lb_effects.js` mirrors the effects with integer arithmetic identical to the C. `lb_data.js` and `lb_sim.html` are **generated**: `python3 lightning_bugs/tools/gen_sim.py`
+reads the coordinates CSV, `pulsex_map.h`, `matrix_map.h` (the breathe table) and the `#define`s in `lightning_bugs.ino`, so nothing is typed in twice; `--check` fails if
+they are stale. After changing an effect or the CSV, regenerate and commit all three.
+
+**Tests.** `lightning_bugs/tests/test_lb_sim.py` compiles the real sketch natively, dumps every frame of every effect for 1, 3 and 6 units and every slot, and requires
+`lb_effects.js` (run under node) to match byte for byte. It also checks the generated files are current, the page is offline, and its scripts parse. Needs `node` and
+`g++`; skipped without them. The page's UI itself was checked once in headless Chromium (no console errors, screenshots of the row, ring and comet); that check is not part of the test suite.
+
+[^sim]: lightning_bugs/sim (lb_effects.js, lb_sim.template.html)

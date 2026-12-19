@@ -1,5 +1,6 @@
-// Renders effects from the real lightning_bugs.ino frame by frame. Usage: effects_driver EFFECT NSLOTS
-// Prints "step_ms=N frames=N" then, per step k and slot s, "k s level" where level is the brightest LED.
+// Renders effects from the real lightning_bugs.ino frame by frame. Usage: effects_driver EFFECT NSLOTS [dump]
+// Prints "step_ms=N frames=N" then, per step k and slot s, "k s lit brightest". With `dump`, each line is followed by
+// "frame <k> <s> <144 two-digit hex values>" (the whole frame), which the simulator's tests compare against.
 #include <stdio.h>
 #include <stdlib.h>
 #include "../../firmware/lightning_bugs/lightning_bugs.ino"
@@ -20,6 +21,11 @@ int main(int argc, char **argv) {
             unsigned lit = 0, mx = 0;
             for (int i = 0; i < 144; i++) { if (frame[i]) { lit++; touched[i] = true; } if (frame[i] > mx) mx = frame[i]; }
             printf("%u %u %u %u\n", k, s, lit, mx);
+            if (argc > 3) {
+                printf("frame %u %u ", k, s);
+                for (int i = 0; i < 144; i++) printf("%02x", frame[i]);
+                printf("\n");
+            }
         }
     }
     printf("bytes=");

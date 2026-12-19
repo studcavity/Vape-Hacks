@@ -41,6 +41,16 @@ Keep `lb_flash.py` and `lb_sync.py` probe-agnostic: they talk only to pyocd, and
 `pyocd` is pinned exactly in `lightning_bugs/constraints.txt` (used by `setup.sh` and `requirements-dev.txt`);
 bump it there, once, and run the whole suite.
 
+**If a unit stops answering SWD ("No ACK", "Target not detected") after the harness was moved, tell the user to reverse the
+USB-C harness first.** The connector is reversible and the harness fits either way round, but only one orientation connects.
+Suggest that before wires, sleep, battery or clock speed, and write nothing to the unit meanwhile. Details and symptoms:
+`docs/tooling/swd-wiring.md`.
+
+**When a unit is first plugged in (or the harness is moved), prove the connection with a quick read-only check before any long
+operation** (a sync, a flash, a dump): `lb_flash.py options --poll --timeout 20` (a unit that sleeps needs the slide switch
+moved during it) or `lb_sync.py info` for a unit already running our firmware. Both take seconds and write nothing. If it fails,
+reverse the harness (above) and repeat the check. Only when the quick check passes start the 10-minute sync, the flash or the dump.
+
 ## Tests
 
 Tests live in the repo and run in CI (`.github/workflows/ci.yml`). Use a venv:

@@ -1,6 +1,6 @@
 # Lightning Bugs
 
-Goal: sync multiple Geek Bar Pulse X Jam devices (PY32F030EK28) to a computer for a shared time base, then run LED effects on a common tempo/cadence.
+Goal: sync multiple Geek Bar Pulse X devices (PY32F030EK28; the hardware notes come from the upstream project, which targets the Pulse X Jam) to a computer for a shared time base, then run LED effects on a common tempo/cadence.
 
 This document is an initial feasibility assessment. Hardware details come from general PY32F030 family knowledge plus the existing firmware in `../PY32F030EK28 - Geek Bar Pulse X Jam/`. **Verify pin alternate functions and clock specs against the reference manual and datasheet in that directory before committing to a design.**
 
@@ -55,7 +55,7 @@ lightning_bugs/
     ├── lb_version.h        firmware version, build ID stamped by lb_flash.py
     ├── lb_power_policy.h   low-battery rules (pure C, tested natively)
     ├── lb_sync.h           sync block, master clock, beat grid, boot guard, chip UID, die temperature
-    ├── lightning_bugs.ino  timed light show (effect table: comet, chaser), dark between shows
+    ├── lightning_bugs.ino  timed light show (effect table: comet, chaser, wipe), dark between shows
     └── matrix_map.h        LED map (copied from the main firmware)
 ```
 
@@ -76,7 +76,8 @@ Beat `n` falls at Unix time `epoch + n × period`. Every device synced against a
 
 The firmware (`lightning_bugs.ino`) plays one show, by default the stock firmware's halo "comet chase" (about 6 s), at the start of every beat of the grid and keeps the LED panels dark, with the LED driver's power cut, in between. Use the grid as the show cadence: `--every 3600` is a show on every UTC hour (the period is stored in 32 bits of µs, so it can be at most 71 minutes). A unit that is not synced flashes the X logo for 0.1 s every 2 s.
 
-For a row of units, give each a slot at sync time (`--effect chaser --slot N --nslots M`) and the chaser flashes them one after another, 50 ms each; see [effects and slots](../docs/lightning-bugs/effects-and-slots.md).
+For a row of units, give each a slot at sync time (`--effect chaser --slot N --nslots M`) and the chaser flashes them one after another, 50 ms each; see [effects and slots](../docs/lightning-bugs/effects-and-slots.md). `--effect wipe` sweeps a bar left to right across the whole row (units in slot order, left to right, ~5.2 halo radii apart); `sim/lb_sim.html` previews any arrangement offline.
+For test runs on the canary use `--every 15 --duration 60` (a show every 15 s, a minute of sampling).
 
 Or list the chip UIDs once, in the order you want them to flash, and let each unit find its own slot:
 

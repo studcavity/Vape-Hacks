@@ -16,7 +16,7 @@ sources:
     title: pulsex/CompleteDisplayMap.ino (byte/bit tables, scan command)
   - id: layout
     resource: https://github.com/studcavity/Vape-Hacks/blob/main/docs/display/led-frame-layout.md
-    title: Our LED frame layout (upstream Jam numbering)
+    title: Our LED frame layout (confirmed Pulse X numbering; upstream Jam numbering it replaces)
 ---
 
 Where the LEDs sit on the glass. Upstream's notes give only the *order* of the rings and columns (see
@@ -53,7 +53,7 @@ perspective error and uneven drawing. It is meant for a schematic render, not fo
 | 62 to 73, 75, 77 to 111, 114 to 117 | Left field | Scattered dots and short strokes; a fan-like cluster at the left edge. |
 | 118 to 143 | Right field | The same on the right; 129 to 131 form a Y-shaped group and 132 is a long vertical stroke. |
 
-**On the Jam canary, the sketch's numbering is the right one.** Three spot checks with `lb_scan` (owner's observation, 2026-12-19):
+**On the Pulse X canary, the sketch's numbering is the right one.** (The canary is a regular Pulse X, not a Jam; see [units](../lightning-bugs/units.md).) Three spot checks with `lb_scan` (owner's observation, 2026-12-19):
 byte 16 lights a stroke of the X logo, byte 28 the lightning bolt, byte 40 part of the bottom digits. All three match this sketch's
 numbering and contradict upstream's `matrix_map.h` (where 16 and 28 are bottom-row digit segments and 40 is a halo LED). So for this unit
 the sketch id is the frame byte, and the coordinates in the CSV are positions of frame bytes. Then `lb_sweep` on its HIGH band
@@ -63,7 +63,7 @@ numbering is confirmed for the whole display, and the positions are as good as t
 The sketch's numbers are *its* byte numbers, and they disagree with the upstream tables we copied
 for the same SPI header (`5A FF 01 5A 24 21 3D 01 83 …`):[^sm-ino]
 
-| Feature | Sketch / repo | Our upstream (Pulse X Jam) docs |
+| Feature | Sketch / repo (Pulse X) | Upstream project's tables (written for the Pulse X **Jam**) |
 |---|---|---|
 | Top digits | bytes 0 to 15 | bytes 0 to 15 (same) |
 | Bottom digits | bytes 40 to 55 | bytes 16 to 31 |
@@ -71,12 +71,13 @@ for the same SPI header (`5A FF 01 5A 24 21 3D 01 83 …`):[^sm-ino]
 | Bolt | 28, 29 (+ 74, 76) | 32 |
 | Bytes 16 to 27 | The X logo | Bottom digits |
 
-Two explanations are plausible for the *index* disagreement and neither is verified: the sketch is for a different variant (that
-repo says the regular Pulse X and the special editions differ), or one of the two maps is wrong.
+The disagreement is now explained: the sketch is for the **Pulse X** and so is our canary, while the upstream tables were written for the **Pulse X Jam**, a
+different product (the sketch's repo also says the regular Pulse X and the special editions differ). The canary follows the sketch; whether a Jam
+follows upstream's tables is **untested**, because we have no Jam. `lb_sweep`'s MID band (J) plays upstream's tables and is the way to find out: run it on a Jam.
 
 **Bits versus bytes: settled on the canary.** The repo's code addresses single *bits* of each byte (bit 3 for digits, bit 5 for the halo,
 bit 7 in the README), whereas upstream treats any non-zero byte as on and the driver as 8-bit grayscale. Running the
-[`lb_scan` probe](../tooling/led-probe-firmware.md) on the Pulse X Jam canary (observed by the unit's owner, 2026-12-19) showed:
+[`lb_scan` probe](../tooling/led-probe-firmware.md) on the Pulse X canary (observed by the unit's owner, 2026-12-19) showed:
 the byte lap lights **one LED per byte**, and the bit lap lights **one LED at rising brightness** as the value goes 0x01, 0x02 ... 0x80.
 So a byte is one LED and its value is its brightness; "bit 3" or "bit 5" in the third-party code is just a brightness level.
 This holds for the bytes that were watched; the full byte-to-LED table is still to be recorded.

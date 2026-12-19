@@ -6,7 +6,7 @@ description: "Hardware, display protocol, firmware, sync and tooling facts for r
 
 # Vape-Hacks documentation
 
-Facts about the Geek Bar Pulse X Jam board and our firmware and tools, one topic per file.
+Facts about the Geek Bar Pulse X board and our firmware and tools, one topic per file. Hardware facts were first taken from the upstream project, written for the Pulse X **Jam**; the units we flash are regular Pulse X, which share the MCU and display driver. Where a fact was checked on a Pulse X it says so; the LED numbering differs from upstream's (see [display](display/index.md)).
 Material copied from the upstream project folder (`PY32F030EK28 - Geek Bar Pulse X Jam/`, never edited by us)
 and from the two PY32F030 PDFs carries a source reference back to where it came from.
 
