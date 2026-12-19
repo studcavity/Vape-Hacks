@@ -36,8 +36,8 @@
  * Wire format and version reporting
  *   The first eight words never change position or meaning:
  *     [0][1] magic   [2] format (major<<16 | minor)   [3] block size in words
- *     [4] firmware version (major<<16 | minor<<8 | patch)   [5] build ID
- *     [6] build flags (bit0: built from a dirty tree)   [7] &uwTick
+ *     [4] firmware version (major<<16 | minor<<8 | patch), of the SKETCH named in [6]   [5] build ID
+ *     [6] build flags (bit0: built from a dirty tree; bits 8..15: sketch id)   [7] &uwTick
  *   so a host can always find a block and say what it is, even one it cannot
  *   talk to. Compatibility rule: a different MAJOR is a different layout. A
  *   higher MINOR only appends words at the end (the block size grows); a host
@@ -72,9 +72,9 @@ struct LbSyncBlock {
     uint32_t magic1;                   // [1]  LB_MAGIC1
     uint32_t format;                   // [2]  LB_FORMAT: major<<16 | minor
     uint32_t block_words;              // [3]  size of this struct in 32-bit words
-    uint32_t fw_version;               // [4]  LB_FW_VERSION: major<<16 | minor<<8 | patch
+    uint32_t fw_version;               // [4]  LB_FW_VERSION: major<<16 | minor<<8 | patch (this sketch's own version)
     uint32_t fw_build;                 // [5]  git commit (first 8 hex digits), 0 = unknown
-    uint32_t fw_flags;                 // [6]  bit0 = built from a dirty tree
+    uint32_t fw_flags;                 // [6]  bit0 = built from a dirty tree; bits 8..15 = LB_SKETCH_ID; the rest are 0
     uint32_t tick_addr;                // [7]  &uwTick
     // ── sync ──
     volatile uint32_t seq;             // [8]  seqlock: odd = host mid-write
@@ -114,7 +114,7 @@ struct LbSyncBlock {
 
 __attribute__((used, aligned(4))) static LbSyncBlock lbBlock = {
     LB_MAGIC0, LB_MAGIC1, LB_FORMAT, LB_BLOCK_WORDS,
-    LB_FW_VERSION, LB_BUILD_ID, (LB_BUILD_DIRTY ? 1u : 0u), (uint32_t)(uintptr_t)&uwTick,
+    LB_FW_VERSION, LB_BUILD_ID, ((LB_BUILD_DIRTY ? 1u : 0u) | ((uint32_t)LB_SKETCH_ID << 8)), (uint32_t)(uintptr_t)&uwTick,
     0, 0, 0, 0, 0, 0, 0, 0, 0, LB_DEFAULT_PERIOD_US,
     0, 0, 0, 0,
     LB_NO_TEMP, 0, 0, 0, 0, 0, 0, 0,

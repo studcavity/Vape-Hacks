@@ -10,12 +10,12 @@
  *
  * The show is the "comet chase" from the stock firmware (haloCometChase in
  * ../../../PY32F030EK28 - Geek Bar Pulse X Jam/PY32F030EK28/PY32F030EK28.ino):
- * a bright dot with a two-step fading tail circles the 13-LED halo, and the
- * centre cluster breathes once per lap. Here every frame is a pure function of
+ * a bright dot with a two-step fading tail circles the 14-LED halo, and the
+ * X logo in the middle breathes once per lap. Here every frame is a pure function of
  * (master time - show start), so a device that is a few ms late, or that is
  * resynced mid-show, simply draws the frame it should be on.
  *
- * Unsynced devices flash the centre cluster briefly every 2 s, so it is obvious
+ * Unsynced devices flash the X logo briefly every 2 s, so it is obvious
  * which units still need a sync. While idle the firmware also samples the die
  * temperature and keeps the chip UID in the sync block (see lb_sync.h).
  *
@@ -33,13 +33,14 @@
 #include <Arduino.h>
 #include <string.h>
 #include "matrix_map.h"
+#include "pulsex_map.h"
 #include "lb_sync.h"
 #include "lb_show.h"
 
 // ─── Show timing ─────────────────────────────────────────────────────────────
 #define COMET_STEP_MS  50                                  // one halo LED per step, as in the stock chase
 #define COMET_LAPS     9
-#define COMET_FRAMES   (HALO_RING_COUNT * COMET_LAPS)      // 117 frames, 5.85 s
+#define COMET_FRAMES   (LB_RING_COUNT * COMET_LAPS)        // 126 frames, 6.3 s
 #define CHASER_STEP_MS 25
 #define CHASER_DWELL   2                                   // steps each unit stays lit: 50 ms
 #define LED_WAKE_LEAD_MS 100                               // power the LED driver this long before a show
@@ -148,7 +149,7 @@ static void lowBatteryBlink() {
     ledPower(true);
     for (int i = 0; i < 3; i++) {
         clearFrame();
-        for (int c = 0; c < HALO_CENTER_COUNT; c++) frame[HALO_MAP[HALO_RING_COUNT + c]] = 0xFF;
+        for (int c = 0; c < LB_CENTER_COUNT; c++) frame[LB_CENTER[c]] = 0xFF;
         sendFrame();
         delay(100);
         clearFrame();
@@ -184,8 +185,8 @@ static bool powerOk() { return lbPowerAction(&lbPower, millis()) == LB_PWR_RUN; 
 // ─── Boot guard indicator: single halo LED spinning ──────────────────────────
 static void guardSpinner(uint32_t elapsedMs) {
     clearFrame();
-    frame[HALO_MAP[(elapsedMs / 80) % HALO_RING_COUNT]] = 0xFF;
-    if (lbBlock.hold) for (int i = 0; i < HALO_CENTER_COUNT; i++) frame[HALO_MAP[HALO_RING_COUNT + i]] = 0xFF;
+    frame[LB_RING[(elapsedMs / 80) % LB_RING_COUNT]] = 0xFF;
+    if (lbBlock.hold) for (int i = 0; i < LB_CENTER_COUNT; i++) frame[LB_CENTER[i]] = 0xFF;
     sendFrame();
 }
 
@@ -200,13 +201,13 @@ static void guardSpinner(uint32_t elapsedMs) {
 // cluster following the breathe table over one lap. Ignores slot.
 static uint32_t cometFrames(const ShowCtx &) { return COMET_FRAMES; }
 static void cometRender(const ShowCtx &c) {
-    uint32_t i = c.k % HALO_RING_COUNT;
+    uint32_t i = c.k % LB_RING_COUNT;
     clearFrame();
-    uint8_t cb = BREATHE_TABLE[(uint8_t)(i * 256 / HALO_RING_COUNT)];
-    for (int j = 0; j < HALO_CENTER_COUNT; j++) frame[HALO_MAP[HALO_RING_COUNT + j]] = cb;
-    frame[HALO_MAP[i]]                                           = 0xFF;
-    frame[HALO_MAP[(i + HALO_RING_COUNT - 1) % HALO_RING_COUNT]] = 0x50;
-    frame[HALO_MAP[(i + HALO_RING_COUNT - 2) % HALO_RING_COUNT]] = 0x18;
+    uint8_t cb = BREATHE_TABLE[(uint8_t)(i * 256 / LB_RING_COUNT)];
+    for (int j = 0; j < LB_CENTER_COUNT; j++) frame[LB_CENTER[j]] = cb;
+    frame[LB_RING[i]]                                      = 0xFF;
+    frame[LB_RING[(i + LB_RING_COUNT - 1) % LB_RING_COUNT]] = 0x50;
+    frame[LB_RING[(i + LB_RING_COUNT - 2) % LB_RING_COUNT]] = 0x18;
 }
 
 // Chaser: the whole halo flashes briefly, one unit after another in slot order.
@@ -216,7 +217,10 @@ static void chaserRender(const ShowCtx &c) {
     uint32_t mine = (uint32_t)c.slot * CHASER_DWELL;
     uint8_t v = (c.k >= mine && c.k < mine + CHASER_DWELL) ? LEVEL[c.k - mine] : 0;
     clearFrame();
-    if (v) for (int j = 0; j < HALO_RING_COUNT + HALO_CENTER_COUNT; j++) frame[HALO_MAP[j]] = v;
+    if (v) {
+        for (int j = 0; j < LB_RING_COUNT; j++)   frame[LB_RING[j]]   = v;
+        for (int j = 0; j < LB_CENTER_COUNT; j++) frame[LB_CENTER[j]] = v;
+    }
 }
 
 #define EFFECT_COMET 0
@@ -262,7 +266,7 @@ static bool playShow(int64_t startUs) {
 static void unsyncedBlink() {
     ledPower(true);
     clearFrame();
-    for (int i = 0; i < HALO_CENTER_COUNT; i++) frame[HALO_MAP[HALO_RING_COUNT + i]] = 0xFF;
+    for (int i = 0; i < LB_CENTER_COUNT; i++) frame[LB_CENTER[i]] = 0xFF;
     sendFrame();
     delay(100);
     ledsDark();

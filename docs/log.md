@@ -1,5 +1,10 @@
 ## 2026-12-19
 
+- `display/led-frame-layout.md` rewritten to the confirmed numbering; the light show now draws the 14-sector halo and X logo (`pulsex_map.h`), firmware 0.4.1, comet 6.3 s. `lb_sweep` S confirmed by the owner.
+- `display/`: canary spot checks (bytes 16, 28, 40) match the third-party numbering, not upstream's tables; `led-frame-layout.md` now warns.
+- `display/pulsex-sketch-layout.md`: first canary result from `lb_scan`: one byte = one LED, value = brightness (not bit-addressed).
+- `lightning-bugs/sketch-ids.md`: sketch id (bits 8..15 of header word `fw_flags`) with a registry in `lb_catalog.py`; the probes now report their own version (0.1.0) instead of borrowing 0.90/0.91. No wire-format change.
+- `tooling/led-probe-firmware.md`: the `lb_scan` and `lb_sweep` probe firmwares, `lb_flash.py --sketch`, and how to read the results (not yet run on a unit).
 - `display/pulsex-sketch-layout.md` and `pulsex-sketch-coords.csv`: our own approximate LED positions read from the sm2013-vapehack sketch; records the numbering conflict with our byte map.
 
 ## 2026-12-08

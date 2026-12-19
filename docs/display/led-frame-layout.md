@@ -1,42 +1,51 @@
 ---
 type: Reference
 title: "LED frame layout"
-description: "What each of the 144 LED bytes controls: seven-segment digits, halo ring, icons, outer ring, bar levels and column LEDs."
+description: "Which frame byte drives which LED on the Pulse X Jam canary (one byte per LED, value = brightness), verified by lb_scan and lb_sweep; the upstream tables it replaces."
 tags: [display, leds, layout]
-generated: { by: "claude-code/claude-sonnet-5-5", at: "2026-11-19T03:30:00Z" }
+generated: { by: "claude-code/claude-sonnet-5-5", at: "2026-12-19T00:00:00Z" }
 sources:
-  - id: upstream-notes
-    resource: https://github.com/studcavity/Vape-Hacks/blob/main/PY32F030EK28%20-%20Geek%20Bar%20Pulse%20X%20Jam/project_geekbar_pls916h.md
-    title: Upstream project context notes (project_geekbar_pls916h.md)
-  - id: matrix-map
+  - id: sm-readme
+    resource: https://github.com/sm2013-vapehack/geekbar_pulse_x_screen_reuse/blob/main/README.md
+    title: geekbar_pulse_x_screen_reuse README (digit segment to byte table)
+  - id: sm-sketch
+    resource: https://github.com/sm2013-vapehack/geekbar_pulse_x_screen_reuse/blob/main/pulsex/FullMap.jpeg
+    title: pulsex/FullMap.jpeg (hand-drawn sketch numbering every LED 0 to 143)
+  - id: coords
+    resource: https://github.com/studcavity/Vape-Hacks/blob/main/docs/display/pulsex-sketch-layout.md
+    title: Pulse X display sketch (our positions, and how the numbering was checked on the canary)
+  - id: upstream-matrix
     resource: https://github.com/studcavity/Vape-Hacks/blob/main/PY32F030EK28%20-%20Geek%20Bar%20Pulse%20X%20Jam/PY32F030EK28/matrix_map.h
-    title: Upstream matrix_map.h (LED index tables)
+    title: Upstream matrix_map.h (superseded for the canary; kept as the "J" probe hypothesis)
 ---
 
-Byte indices into the 144-byte LED block of the [SPI frame](pls916h-spi-protocol.md). Upstream confirmed these
-from the OEM animation and display routines.[^upstream-notes] The index tables themselves are in `matrix_map.h`
-(also copied into our `lightning_bugs/firmware/lightning_bugs/matrix_map.h`).[^matrix-map]
+The 144-byte LED block of the [SPI frame](pls916h-spi-protocol.md) is **one byte per LED, and the byte's value is its brightness**
+(0 off, 0xFF full; a bit probe showed one LED rising in brightness through 0x01, 0x02 ... 0x80).[^coords]
+Which byte is which LED was settled on the Pulse X Jam canary in two steps (owner's observation, 2026-12-19): `lb_scan` showed byte 16 is an X logo stroke,
+28 the lightning bolt, 40 a bottom-row digit; then `lb_sweep` played every region and sweep under this numbering and it looked right everywhere.
+The numbering is the third-party Pulse X sketch's.[^sm-sketch] The table below is that numbering grouped by feature;
+positions of each byte are in [Pulse X display sketch](pulsex-sketch-layout.md) and `pulsex-sketch-coords.csv`.
 
-**Digits.** Segment order per digit: A top, B upper right, C lower right, D bottom, E lower left, F upper left, G middle.
+| Bytes | What they light |
+|---|---|
+| 0 to 6 | top row, tens digit, segments A to G (A top, B upper right, C lower right, D bottom, E lower left, F upper left, G middle) |
+| 7, 15 | top row, the partial "1" left of the tens digit: two vertical strokes (upper, lower) |
+| 8 to 14 | top row, ones digit, segments A to G |
+| 16 to 27 | the big "X" logo in the middle of the halo: 12 strokes |
+| 28, 29, 74, 76 | the lightning bolt above the top row |
+| 30 to 39, 56 to 59 | the halo ring: 14 sectors, clockwise from the top (30 at the top, 56 to 59 up the left side) |
+| 40 to 46 | bottom row, tens digit, segments A to G |
+| 47, 55 | bottom row, the partial "1" (upper, lower) |
+| 48 to 54 | bottom row, ones digit, segments A to G |
+| 60, 61, 112, 113 | the droplet icon below the bottom row |
+| 62 to 73, 75, 77 to 111, 114 to 143 | the decorative dot fields to the left and right of the X; one LED each, grouped by region in the coordinates file |
 
-| Digit | Bytes | Role |
-|---|---|---|
-| 2 | 0 to 6 | top row, tens |
-| 3 | 8 to 14 | top row, ones |
-| 4 | 16 to 22 | bottom row, tens |
-| 5 | 24 to 30 | bottom row, ones |
-| 0 | B = 7, C = 15 | top-left "1" (only segments B and C exist) |
-| 1 | B = 23, C = 31 | bottom-left "1" (only B and C) |
+Each of those field LEDs is a small cluster of dots on the glass (the sketch's photo shows dot patterns, not single points), so a render should draw them as groups.
+Within a region the order is the order of the numbers, not necessarily a visual order.
 
-Bytes 7, 15, 23 and 31 therefore double as icon/separator LEDs and as the partial digits' segments.
+**What it replaces.** Upstream's `matrix_map.h` (copied into `lightning_bugs/firmware/lightning_bugs/matrix_map.h`) puts the bottom digits at bytes 16 to 31, the bolt at 32,
+the halo at 33 to 48 and the icons, bars and columns at other bytes. Only the top digits (0 to 15) agree. Its tables are kept as the "J" hypothesis in
+`lb_sweep` but are wrong for this unit, and the sketch's numbering is what the light show now uses (`pulsex_map.h`: the 14 halo sectors and the X logo).
 
-**Halo ring.** Bytes 33 to 48. `HALO_MAP` runs `33..45` clockwise (13 ring LEDs), then `48, 47, 46` for the centre cluster of three.
-
-**Icons.** Byte 32 is the lightning bolt above the top digit row; byte 49 is the blob icon below the bottom row.
-
-**Outer ring.** About 50 decorative LEDs, clockwise, from the OEM table at flash `0x7700` (`OUTER_SWEEP`). **Bar levels.** Ten groups from the table at `0x764B`, terminated by `0xFF` (`BAR_LEVELS[10][16]`). **Columns.** `LEFT_COL[20]` and `RIGHT_COL[20]`.
-
-**Extra LEDs** not in the outer sweep or halo: `EXTRA_LEDS[46]` = bytes 32, 49, 50 to 61, 64, 68, 73, 77, 82, 85 to 93, 96, 98, 101, 110, 119 to 123, 128 to 131, 134 to 138. A full-display animation must light these as well as the outer sweep and halo.
-
-[^upstream-notes]: Upstream project context notes (project_geekbar_pls916h.md)
-[^matrix-map]: Upstream matrix_map.h (LED index tables)
+[^coords]: Pulse X display sketch (our positions, and how the numbering was checked on the canary)
+[^sm-sketch]: pulsex/FullMap.jpeg (hand-drawn sketch numbering every LED 0 to 143)

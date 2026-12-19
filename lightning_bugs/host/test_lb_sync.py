@@ -519,6 +519,23 @@ class VersionTests(unittest.TestCase):
         with self.assertRaises(lb.SyncError):
             lb.cmd_info(Empty(), None)
 
+    def test_a_unit_running_another_sketch_says_so_everywhere(self):
+        clock = FakeClock()
+        tgt = FakeTarget(clock, 100.0, random.Random(2), fw=(0, 1, 0), flags=1 << 8)        # sketch 1: lb_scan
+        dev = lb.Device(tgt, clock)
+        self.assertIn("sketch lb_scan", lb.describe_header(lb.find_blocks(tgt)[0]))
+        out = []
+        lb.cmd_info(tgt, None, log=out.append)
+        self.assertTrue(any("firmware 0.1.0 (sketch lb_scan" in line for line in out))
+        rec = lb.cmd_sync(dev, sync_args(duration=60), log=lambda *a: None)                 # still a readable, writable block
+        self.assertEqual((rec["sketch"], rec["fw"]), ("lb_scan", "0.1.0"))
+        show = dict(rec, sketch="lightning_bugs", fw="0.4.0")
+        rep = lb.drift_report([rec, show])
+        keys = " ".join(rep["firmware"])
+        self.assertIn("lb_scan 0.1.0", keys)
+        self.assertNotIn("lightning_bugs 0.4.0", keys)                                       # the light show is the unnamed default
+        self.assertEqual(lb.sketch_name(99), "unknown(id 99)")
+
     def test_visit_log_and_report_carry_the_version(self):
         clock = FakeClock()
         tgt = FakeTarget(clock, 100.0, random.Random(2), fw=(0, 4, 1), build=0xABC12345)

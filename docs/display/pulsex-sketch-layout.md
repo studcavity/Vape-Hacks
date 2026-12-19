@@ -53,7 +53,14 @@ perspective error and uneven drawing. It is meant for a schematic render, not fo
 | 62 to 73, 75, 77 to 111, 114 to 117 | Left field | Scattered dots and short strokes; a fan-like cluster at the left edge. |
 | 118 to 143 | Right field | The same on the right; 129 to 131 form a Y-shaped group and 132 is a long vertical stroke. |
 
-**Do not use this with our byte indices yet.** The sketch's numbers are *its* byte numbers, and they disagree with ours
+**On the Jam canary, the sketch's numbering is the right one.** Three spot checks with `lb_scan` (owner's observation, 2026-12-19):
+byte 16 lights a stroke of the X logo, byte 28 the lightning bolt, byte 40 part of the bottom digits. All three match this sketch's
+numbering and contradict upstream's `matrix_map.h` (where 16 and 28 are bottom-row digit segments and 40 is a halo LED). So for this unit
+the sketch id is the frame byte, and the coordinates in the CSV are positions of frame bytes. Then `lb_sweep` on its HIGH band
+played every region, the two bar sweeps and the expanding ring under this numbering, and the owner reported it correct (2026-12-19). So the
+numbering is confirmed for the whole display, and the positions are as good as that check: coherent to the eye, not measured.
+
+The sketch's numbers are *its* byte numbers, and they disagree with the upstream tables we copied
 for the same SPI header (`5A FF 01 5A 24 21 3D 01 83 …`):[^sm-ino]
 
 | Feature | Sketch / repo | Our upstream (Pulse X Jam) docs |
@@ -64,10 +71,15 @@ for the same SPI header (`5A FF 01 5A 24 21 3D 01 83 …`):[^sm-ino]
 | Bolt | 28, 29 (+ 74, 76) | 32 |
 | Bytes 16 to 27 | The X logo | Bottom digits |
 
-Two explanations are plausible and neither is verified: the sketch is for a different variant (that repo says the regular
-Pulse X and the special editions differ), or one of the two maps is wrong. The repo's code addresses single *bits* of
-each byte (bit 3 for digits, bit 5 for the halo, bit 7 in the README), whereas upstream treats any non-zero byte as on and
-the driver as 8-bit grayscale. That fits one byte per LED with the bits being brightness levels, but it is a guess.
+Two explanations are plausible for the *index* disagreement and neither is verified: the sketch is for a different variant (that
+repo says the regular Pulse X and the special editions differ), or one of the two maps is wrong.
+
+**Bits versus bytes: settled on the canary.** The repo's code addresses single *bits* of each byte (bit 3 for digits, bit 5 for the halo,
+bit 7 in the README), whereas upstream treats any non-zero byte as on and the driver as 8-bit grayscale. Running the
+[`lb_scan` probe](../tooling/led-probe-firmware.md) on the Pulse X Jam canary (observed by the unit's owner, 2026-12-19) showed:
+the byte lap lights **one LED per byte**, and the bit lap lights **one LED at rising brightness** as the value goes 0x01, 0x02 ... 0x80.
+So a byte is one LED and its value is its brightness; "bit 3" or "bit 5" in the third-party code is just a brightness level.
+This holds for the bytes that were watched; the full byte-to-LED table is still to be recorded.
 
 **The photo.** The README's photo of a lit unit shows the digit, X and icon LEDs in a column at the right and green dot
 fields to the left, strongly foreshortened because it is shot from the side.[^sm-readme] It is not usable for
@@ -78,7 +90,7 @@ should draw each numbered LED as a small group of dots, not one pixel.
 the numbering and the fact that a given feature lies in a given place are its author's observations. Keep the citation, and
 check the licence again before copying anything further.
 
-**To close the gap.** Run one-byte-at-a-time (or the repo's `scan`) on a real Jam unit, note which feature lights, and write
+**To close the gap.** Flash the [`lb_scan` and `lb_sweep` probes](../tooling/led-probe-firmware.md) to the canary (or use the repo's `scan`), note which feature lights, and write
 a table from *our* byte index to a sketch id or directly to `(u, v)`. That would also settle the duplicate
 `LEFT_COL`/`RIGHT_COL` entries in upstream's `matrix_map.h`.
 

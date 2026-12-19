@@ -36,7 +36,10 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SKETCH_DIR = ROOT / "firmware" / "lightning_bugs"
+SKETCH_DIR = ROOT / "firmware" / "lightning_bugs"   # `--sketch NAME` points this at firmware/NAME
+# Directories next to the sketch whose headers sketches #include. The safety scan reads them too, so a
+# rule cannot be dodged by moving code into a shared header.
+SHARED_DIR_NAMES = ("lightning_bugs", "lb_probe_common")
 BUILD_DIR = ROOT / "build"
 CANARY_FILE = ROOT / ".lb_canary.json"
 sys.path.insert(0, str(ROOT / "host"))
@@ -103,7 +106,9 @@ def strip_comments(text: str) -> str:
 
 def check_source() -> list[str]:
     problems = []
-    for path in sorted(SKETCH_DIR.glob("*")):
+    dirs = [SKETCH_DIR] + [d for d in (SKETCH_DIR.parent / n for n in SHARED_DIR_NAMES)
+                           if d.is_dir() and d != SKETCH_DIR]
+    for path in sorted(p for d in dirs for p in d.glob("*")):
         if path.suffix not in (".ino", ".h", ".c", ".cpp", ".hpp"):
             continue
         raw = path.read_text().splitlines()
@@ -227,8 +232,8 @@ def cmd_build(args) -> Path:
     log("$ " + " ".join(cmd))
     if subprocess.run(cmd).returncode:
         raise Fail("build failed")
-    binf = BUILD_DIR / "lightning_bugs.ino.bin"
-    elf = BUILD_DIR / "lightning_bugs.ino.elf"
+    binf = BUILD_DIR / f"{SKETCH_DIR.name}.ino.bin"
+    elf = BUILD_DIR / f"{SKETCH_DIR.name}.ino.elf"
     if not binf.exists():
         raise Fail(f"expected {binf} after build; not found")
     problems = check_binary(elf, binf)
@@ -285,7 +290,8 @@ def check_running_build(running, expected, label: str) -> None:
     if expected is None or running is None:
         return
     diffs = []
-    for what, got, want in (("firmware version", running.fw, expected.fw),
+    for what, got, want in (("sketch", running.sketch, expected.sketch),
+                            ("firmware version", running.fw, expected.fw),
                             ("wire format", (running.major, running.minor), (expected.major, expected.minor)),
                             ("build", (running.build, running.dirty), (expected.build, expected.dirty))):
         if got != want:
@@ -685,8 +691,12 @@ def cmd_watch(args) -> None:
 
 
 def main() -> int:
+    global SKETCH_DIR
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--fqbn", default=DEFAULT_FQBN, help=f"arduino-cli board (default {DEFAULT_FQBN})")
+    ap.add_argument("--sketch", default=SKETCH_DIR.name, metavar="NAME",
+                    help=f"sketch under firmware/ to check, build and flash (default {SKETCH_DIR.name}; "
+                         "others: lb_scan, lb_sweep, the LED-mapping probes)")
     ap.add_argument("--target", "-t", default=DEFAULT_TARGET)
     ap.add_argument("--probe", "-u", help="debug probe unique id")
     ap.add_argument("--frequency", "-f", type=int, default=DEFAULT_FREQ)
@@ -723,6 +733,9 @@ def main() -> int:
                     help="before flashing, poll until the chip answers SWD (wake the unit now), then flash at once; "
                          "give up after SECONDS (default 120 when the flag has no value)")
     args = ap.parse_args()
+    SKETCH_DIR = ROOT / "firmware" / args.sketch
+    if args.sketch != Path(args.sketch).name or not (SKETCH_DIR / f"{args.sketch}.ino").is_file():
+        ap.error(f"no sketch firmware/{args.sketch}/{args.sketch}.ino")
     try:
         {"check": cmd_check, "build": cmd_build, "watch": cmd_watch, "options": cmd_options, "dump": cmd_dump, "flash": cmd_flash}[args.cmd](args)
     except Fail as e:

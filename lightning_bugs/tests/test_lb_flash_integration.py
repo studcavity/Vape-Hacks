@@ -799,3 +799,15 @@ def test_bin_symbol_check_uses_the_sibling_elf(flasher, tmp_path, monkeypatch):
     monkeypatch.setattr(lb_flash, "check_binary", lambda elf, binf: seen.append(elf) or [])
     flasher(canary=True, bin=str(tmp_path / "x.bin"))
     assert seen == [tmp_path / "x.elf"]
+
+
+def test_unknown_sketch_is_refused_and_a_path_is_not_accepted(tree):
+    for name in ("nonesuch", "../lightning_bugs", "lightning_bugs/.."):
+        r = cli(tree, "--sketch", name, "check")
+        assert r.returncode != 0 and "no sketch" in r.stderr
+
+
+@pytest.mark.parametrize("name", ["lb_scan", "lb_sweep"])
+def test_cli_check_passes_on_the_probe_sketches(tree, name):
+    r = cli(tree, "--sketch", name, "check")
+    assert r.returncode == 0 and "source safety check: ok" in r.stdout, r.stdout + r.stderr

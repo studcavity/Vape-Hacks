@@ -28,7 +28,7 @@ it itself.[^lb-readme] The rules are plain C in `lb_power_policy.h` so they can 
 Behaviour:[^lb-readme]
 
 - A reading counts only with the LEDs off, since LED load sags the cell.
-- Once latched, the unit stops showing, flashes the centre cluster three times, stays awake for the window, then sleeps in STOP mode (about 6 µA per the datasheet).
+- Once latched, the unit stops showing, flashes the X logo three times, stays awake for the window, then sleeps in STOP mode (about 6 µA per the datasheet).
 - It wakes on a switch move (PA2) or USB appearing (PF0 rising). Each wake opens another window; one window costs about 7 µAh.
 - With USB present and supply above 3400 mV it runs normally. Below that it sleeps regardless, which also covers a wrong guess about PF0's polarity.
 - STOP freezes `millis()`, so a unit that has slept is **unsynced** and needs a full `sync` after charging.

@@ -21,10 +21,33 @@ the same decoding works on a block that arrived by any transport.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from lb_compat import (Access, Catalog, CommandNeeds, Feature, Fields, Firmware, FormatSpec, Formats, Model,
                        Trait, Transport, Variant)
 
 U32 = 1 << 32
+
+
+# ─── Sketches ────────────────────────────────────────────────────────────────
+# Every firmware under firmware/ that includes lb_sync.h reports which sketch it is in bits 8..15 of the
+# header word fw_flags (LB_SKETCH_ID), and its own version in fw_version. An id is never reused. Sketch 0 is
+# what every unit reports that was built before the field existed, so it must stay the light show.
+# docs/lightning-bugs/sketch-ids.md lists the same table; tests/test_lb_sketches.py checks the two, the
+# firmware directories and each sketch's #define LB_SKETCH_ID against this list.
+@dataclass(frozen=True)
+class Sketch:
+    id: int
+    name: str            # the directory under firmware/ (and the sketch's .ino name)
+    what: str
+
+
+SKETCHES = [
+    Sketch(0, "lightning_bugs", "the synchronized light show (default; also what pre-field builds report)"),
+    Sketch(1, "lb_scan", "LED probe: which LED does frame byte N (and bit B) light"),
+    Sketch(2, "lb_sweep", "LED probe: spatial sweeps under two byte-mapping hypotheses"),
+]
+SKETCH_NAMES = {s.id: s.name for s in SKETCHES}
 NO_TEMP = -(1 << 31)                     # LB_NO_TEMP in lb_sync.h
 
 

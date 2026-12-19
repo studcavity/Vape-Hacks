@@ -169,12 +169,12 @@ def test_binary_symbol_check_finds_nm_in_a_relocated_data_dir(monkeypatch, tmp_p
 
 
 # ─── version stamping ────────────────────────────────────────────────────────
-def _header_words(fmt=(4, 0), fw=(0, 4, 0), build=0xA13CCFF2, flags=0):
+def _header_words(fmt=(4, 0), fw=(0, 4, 0), build=0xA13CCFF2, flags=0, sketch=0):
     import lb_sync
     w = [0] * lb_sync.HEADER_WORDS
     w[0], w[1] = lb_sync.MAGIC0, lb_sync.MAGIC1
     w[2], w[3] = fmt[0] << 16 | fmt[1], 33
-    w[4], w[5], w[6], w[7] = fw[0] << 16 | fw[1] << 8 | fw[2], build, flags, 0x200002F8
+    w[4], w[5], w[6], w[7] = fw[0] << 16 | fw[1] << 8 | fw[2], build, flags | sketch << 8, 0x200002F8
     return w
 
 
@@ -247,7 +247,25 @@ def test_running_build_matching_passes_and_none_is_skipped():
 
 
 @pytest.mark.parametrize("kw, what", [({"build": 1}, "build"), ({"flags": 1}, "build"),
-                                      ({"fw": (0, 5, 0)}, "firmware version"), ({"fmt": (4, 1)}, "wire format")])
+                                      ({"fw": (0, 5, 0)}, "firmware version"), ({"fmt": (4, 1)}, "wire format"),
+                                      ({"sketch": 1}, "sketch")])
 def test_running_build_mismatch_fails_naming_what_differs(kw, what):
     with pytest.raises(lb_flash.Fail, match=what):
         lb_flash.check_running_build(_hdr(**kw), _hdr(), "after guard")
+
+
+# ─── shared headers ──────────────────────────────────────────────────────────
+def test_check_source_also_scans_the_shared_header_directories(tmp_path, monkeypatch):
+    """A probe sketch #includes headers from firmware/lb_probe_common and firmware/lightning_bugs; a banned
+    construct moved into one of those must still fail the check."""
+    fw = tmp_path / "firmware"
+    for d in ("lb_probe", "lb_probe_common", "lightning_bugs"):
+        (fw / d).mkdir(parents=True)
+    (fw / "lb_probe" / "lb_probe.ino").write_text("void setup() {}\n")
+    (fw / "lb_probe_common" / "common.h").write_text("static void f() { pinMode(PA13, OUTPUT); }\n")
+    (fw / "lightning_bugs" / "sync.h").write_text("static void g() { SCB->SCR |= 4; }\n")
+    monkeypatch.setattr(lb_flash, "SKETCH_DIR", fw / "lb_probe")
+    monkeypatch.setattr(lb_flash, "ROOT", tmp_path)
+    problems = lb_flash.check_source()
+    assert any("lb_probe_common/common.h:1" in p and "PA13" in p for p in problems)
+    assert any("lightning_bugs/sync.h:1" in p for p in problems)

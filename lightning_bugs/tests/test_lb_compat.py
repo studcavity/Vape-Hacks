@@ -243,3 +243,35 @@ def test_real_catalog_supports_every_command_on_current_firmware_over_swd():
     u = cat.unit_from_words(w, transport="swd")
     for name in cat.commands:
         assert cat.check_command(u, name) == []
+
+
+# ─── sketch id (bits 8..15 of fw_flags) ──────────────────────────────────────
+def test_header_reports_the_sketch_in_bits_8_to_15_of_fw_flags_and_dirty_stays_bit_0():
+    cat = make_catalog()
+    w = words(cat, minor=0, fw=(0, 1, 0))
+    w[6] = (7 << 8) | 1
+    h = parse_header(w[:8])
+    assert (h.sketch, h.dirty) == (7, True)
+    w[6] = 0
+    assert parse_header(w[:8]).sketch == 0                              # a build from before the field: the light show
+
+
+def test_describe_header_names_a_sketch_but_not_the_light_show():
+    cat = make_catalog()
+    w = words(cat, minor=0, fw=(0, 1, 0))
+    assert describe_header(parse_header(w[:8])) == "firmware 0.1.0 (build unknown), wire format 4.0"
+    w[6] = 1 << 8
+    assert describe_header(parse_header(w[:8]), {1: "probe"}) == "firmware 0.1.0 (sketch probe, build unknown), wire format 4.0"
+    assert "id 1, not in the catalog" in describe_header(parse_header(w[:8]))
+
+
+def test_firmware_requirements_are_about_one_sketchs_version_and_ignore_the_others():
+    from lb_compat import Firmware
+    cat = make_catalog()
+    show = cat.unit_from_words(words(cat, minor=0, fw=(0, 3, 0)))
+    other = cat.unit_from_words(words(cat, minor=0, fw=(0, 1, 0))[:6] + [1 << 8, 0x200002F8])
+    need = Firmware(min=(0, 4, 0))
+    assert need.unmet(show) and not need.unmet(other)                   # the light show's history does not gate a probe
+    assert Firmware(min=(0, 4, 0), sketch=1).unmet(other)               # unless a rule names that sketch
+    assert not Firmware(min=(0, 1, 0), sketch=1).unmet(other)
+    assert other.sketch == 1 and show.sketch == 0
