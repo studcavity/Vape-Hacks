@@ -72,6 +72,16 @@
         <input id="gap" type="number" min="0" max="30" step="0.5" value="1.5"></div>
     </div>
 
+    <h2>View</h2>
+    <select id="view" aria-label="View">
+      <option value="front" selected>Front: the curved body seen from the front</option>
+      <option value="top">Top-down: the wipe plane crossing the curved fronts</option>
+      <option value="flat">Flat sketch (unrolled, as drawn on paper)</option>
+    </select>
+    <div id="yawrow"><label for="yaw">Viewing angle (front view): <span id="yawval">0</span>° from straight on</label>
+      <input id="yaw" type="range" min="-90" max="90" value="0" step="5"></div>
+    <div class="note" id="viewnote"></div>
+
     <h2>Arrangement</h2>
     <div class="row">
       <div><label for="count">Units</label><input id="count" type="number" min="1" max="16" value="4"></div>
@@ -99,8 +109,8 @@
       <code>lb_effects.js</code>, which mirrors <code>lightning_bugs.ino</code> and is tested frame by frame against it. Where the units
       actually are does not reach the firmware, so an arrangement that is not a left-to-right row shows what the units would really do,
       not what you might wish they did.<br><br>
-      LED positions are approximate, read by eye from a hand-drawn sketch (<code>docs/display/pulsex-sketch-layout.md</code>);
-      colours are indicative. Units are drawn about 5.2 halo radii apart in a row, the firmware's <code>WIPE_PITCH</code>.
+      LED positions are approximate, read by eye from a hand-drawn sketch (<code>docs/display/pulsex-sketch-layout.md</code>) and wrapped onto the body with <code>docs/display/pulsex-body-geometry.md</code> (the scale and the apex are assumptions);
+      colours are indicative. Units are drawn 5.2 sketch units apart in a row, the firmware's <code>WIPE_PITCH</code> (about 85 mm in the body views).
       Drag a unit to move it, drag the background to pan, scroll to zoom. Space toggles play.
     </p>
   </aside>
@@ -118,12 +128,22 @@
   const D = LB_DATA;
   const E = LbEffects.create(D);
   const PITCH = D.consts.WIPE_PITCH / 100;                 // the firmware's row spacing, in halo radii
-  const BOX = { u0: Math.min(...D.u) / 100 - 0.32, u1: Math.max(...D.u) / 100 + 0.32,
-                v0: Math.min(...D.v) / 100 - 0.32, v1: Math.max(...D.v) / 100 + 0.32 };
+  // World units are 10 mm (about one halo-ring radius). Body numbers are tenths of a mm (tools/body_geometry.py).
+  const B = D.body, RAD = B.radius / 100, BW = B.width / 100, BH = B.height / 100, BB = B.breadth / 100;
+  // LEDs are placed on the glass from the registered scan (tools/body_geometry.py). Units' x and y are kept in sketch units (the firmware's), and
+  // drawn K times larger in the two body views, K being the mean scale of the sketch's width on the glass (world units are 10 mm).
+  const K = B.mm_per_u / 10, bodyMid = 0;
+  let P = K;
+  const BOXES = {
+    flat:  { u0: Math.min(...D.u) / 100 - 0.32, u1: Math.max(...D.u) / 100 + 0.32, v0: Math.min(...D.v) / 100 - 0.32, v1: Math.max(...D.v) / 100 + 0.32 },
+    front: { u0: -BW / 2, u1: BW / 2, v0: bodyMid - BH / 2, v1: bodyMid + BH / 2 },        // u0/u1 follow the viewing angle (setYaw)
+    top:   { u0: -BW / 2, u1: BW / 2, v0: RAD - BB, v1: RAD },          // plan: the half circle's apex (toward the viewer) is at +RAD
+  };
+  let BOX = BOXES.front;
   const BLUE = new Set(["digit-top", "digit-bottom", "x-logo", "bolt", "blob"]);
   const $ = (id) => document.getElementById(id);
 
-  const S = { units: [], effect: "wipe", playing: true, speed: 1, gapMs: 1500, t: 0,
+  const S = { yaw: 0, mode: "front", units: [], effect: "wipe", playing: true, speed: 1, gapMs: 1500, t: 0,
               view: { cx: 0, cy: 0, scale: 40 }, drag: null, last: 0 };
 
   // ── arrangements ──────────────────────────────────────────────────────────
@@ -147,13 +167,15 @@
     const r = deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
     return [u * c - v * s, u * s + v * c];
   }
-  function toWorld(unit, ux, vy) { const [a, b] = rotate(ux, vy, unit.rot); return [unit.x + a, unit.y + b]; }
+  const plan = (un) => (S.mode === "top" ? { x: un.x * P, y: 0, rot: 0 } : { x: un.x * P, y: un.y * P, rot: un.rot });       // the plan view only knows where a unit is across the row
+  function toWorld(unit, ux, vy) { unit = plan(unit); const [a, b] = rotate(ux, vy, unit.rot); return [unit.x + a, unit.y + b]; }
   function toScreen(wx, wy) { return [cv.clientWidth / 2 + (wx - S.view.cx) * S.view.scale, cv.clientHeight / 2 + (wy - S.view.cy) * S.view.scale]; }
   function toWorldFromScreen(sx, sy) { return [(sx - cv.clientWidth / 2) / S.view.scale + S.view.cx, (sy - cv.clientHeight / 2) / S.view.scale + S.view.cy]; }
   function unitAt(wx, wy) {
     for (let i = S.units.length - 1; i >= 0; i--) {
       const un = S.units[i];
-      const [lx, ly] = rotate(wx - un.x, wy - un.y, -un.rot);
+      const pu = plan(un);
+      const [lx, ly] = rotate(wx - pu.x, wy - pu.y, -pu.rot);
       if (lx >= BOX.u0 && lx <= BOX.u1 && ly >= BOX.v0 && ly <= BOX.v1) return i;
     }
     return -1;
@@ -211,46 +233,114 @@
     cv.width = Math.max(1, Math.round(cv.clientWidth * r)); cv.height = Math.max(1, Math.round(cv.clientHeight * r));
     ctx.setTransform(r, 0, 0, r, 0, 0);
   }
+  // Local-coordinate outlines (world units of 10 mm).
+  function roundRect(x0, y0, x1, y1, r) {
+    const pts = [];
+    for (const [cx, cy, a0] of [[x1 - r, y0 + r, -90], [x1 - r, y1 - r, 0], [x0 + r, y1 - r, 90], [x0 + r, y0 + r, 180]])
+      for (let j = 0; j <= 6; j++) { const a = (a0 + 15 * j) * Math.PI / 180; pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
+    return pts;
+  }
+  function planOutline() {                       // half circle toward the viewer (+v), square-ish back (corner radius assumed 8 mm)
+    const rc = 0.8, back = RAD - BB, pts = [];
+    for (let j = 0; j <= 24; j++) { const a = Math.PI * j / 24; pts.push([RAD * Math.cos(a), RAD * Math.sin(a)]); }
+    for (const [cx, a0] of [[-RAD + rc, 180], [RAD - rc, 270]])
+      for (let j = 0; j <= 6; j++) { const a = (a0 + 15 * j) * Math.PI / 180; pts.push([cx + rc * Math.cos(a), back + rc + rc * Math.sin(a)]); }
+    return pts;
+  }
+  // A point on the glass at sketch u (linear interpolation of the generated table), in tenths of a mm.
+  function surfaceAt(u) {
+    const T = D.surface, f = Math.min(Math.max((u - T.u0) / T.du, 0), T.x.length - 1), i = Math.min(Math.floor(f), T.x.length - 2), t = f - i;
+    const L = (a) => a[i] + (a[i + 1] - a[i]) * t;
+    return { x: L(T.x), depth: L(T.depth), nx: L(T.nx), ny: L(T.ny) };
+  }
+  // The display glass on the plan: the long flat, the half circle, the short flat, drawn heavier than the body outline.
+  function paneLine(un) {
+    const pts = [[-RAD, -B.flat_long / 100], [-RAD, 0]];
+    for (let j = 1; j < 24; j++) { const a = Math.PI * j / 24; pts.push([-RAD * Math.cos(a), RAD * Math.sin(a)]); }
+    pts.push([RAD, 0], [RAD, -B.flat_short / 100]);
+    ctx.beginPath(); pts.forEach(([a, b], i) => { const [x, y] = toScreen(...toWorld(un, a, b)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.strokeStyle = "rgba(90,170,255,.45)"; ctx.lineWidth = Math.max(2, S.view.scale * 0.1); ctx.lineCap = "round"; ctx.stroke(); ctx.lineCap = "butt";
+    const [lx, ly] = toScreen(...toWorld(un, -RAD - 0.5, -B.flat_long / 200)), [rx, ry] = toScreen(...toWorld(un, RAD + 0.5, -B.flat_short / 200));
+    ctx.fillStyle = "#8497ad"; ctx.font = `${Math.max(9, Math.min(12, S.view.scale * 0.2))}px system-ui, sans-serif`; ctx.textBaseline = "middle";
+    ctx.textAlign = "right"; ctx.fillText(`${B.flat_long / 10} mm`, lx, ly); ctx.textAlign = "left"; ctx.fillText(`${B.flat_short / 10} mm`, rx, ry);
+  }
   function currentFrames() {
     const tl = timeline();
     const k = S.t < tl.showMs ? Math.floor(S.t / tl.e.stepMs) : -1;
-    const frames = S.units.map((un, slot) => {
-      const p = tl.per[slot], ku = S.t < p.showMs ? Math.floor(S.t / p.stepMs) : -1;
-      return E.frame(S.effect, ku, slot, tl.n, un.layout);
-    });
-    return { tl, k, frames };
+    const ks = S.units.map((un, slot) => { const p = tl.per[slot]; return S.t < p.showMs ? Math.floor(S.t / p.stepMs) : -1; });
+    const frames = S.units.map((un, slot) => E.frame(S.effect, ks[slot], slot, tl.n, un.layout));
+    return { tl, k, frames, ks };
   }
   function draw() {
     const W = cv.clientWidth, H = cv.clientHeight;
     ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = "#0b0f14"; ctx.fillRect(0, 0, W, H);
-    const { tl, k, frames } = currentFrames();
+    const { tl, k, frames, ks } = currentFrames();
     const sc = S.view.scale;
     ctx.lineJoin = "round";
     S.units.forEach((un, slot) => {
-      // bezel
-      const corners = [[BOX.u0, BOX.v0], [BOX.u1, BOX.v0], [BOX.u1, BOX.v1], [BOX.u0, BOX.v1]].map(([a, b]) => toScreen(...toWorld(un, a, b)));
-      ctx.beginPath(); corners.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath();
-      ctx.fillStyle = "#0e151e"; ctx.fill(); ctx.strokeStyle = slot === S.drag?.unit ? "#5ab0ff" : "#243040"; ctx.lineWidth = 1.2; ctx.stroke();
+      // body outline: a plan, a rounded front view with its mouthpiece, or the flat sketch's bezel
+      const poly = (pts, fill, stroke) => {
+        ctx.beginPath(); pts.forEach(([a, b], i) => { const [x, y] = toScreen(...toWorld(un, a, b)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.closePath();
+        ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = stroke; ctx.lineWidth = 1.2; ctx.stroke();
+      };
+      const edge = slot === S.drag?.unit ? "#5ab0ff" : "#243040";
+      if (S.mode === "front") {
+        poly(roundRect(-0.55, BOX.v0 - 0.95, 0.55, BOX.v0 + 0.1, 0.25), "#141c27", edge);          // mouthpiece
+        poly(roundRect(BOX.u0, BOX.v0, BOX.u1, BOX.v1, Math.min(0.75, (BOX.u1 - BOX.u0) / 2.2)), "#0e151e", edge);
+      } else if (S.mode === "top") {
+        poly(planOutline(), "#0e151e", edge);
+        paneLine(un);
+      } else {
+        poly([[BOX.u0, BOX.v0], [BOX.u1, BOX.v0], [BOX.u1, BOX.v1], [BOX.u0, BOX.v1]], "#0e151e", edge);
+      }
       // slot label at the unit's own top-left, so rotated units show which way is up
       const [lx, ly] = toScreen(...toWorld(un, BOX.u0 + 0.12, BOX.v0 + 0.12));
       ctx.fillStyle = "#5ab0ff"; ctx.font = `600 ${Math.max(10, Math.min(16, sc * 0.28))}px system-ui, sans-serif`;
       ctx.textBaseline = "top"; ctx.textAlign = "left"; ctx.fillText(String(slot), lx + 2, ly + 2);
-      // LEDs
+      // LEDs. `face` is how squarely an LED faces the viewer (front view only): the glow narrows and dims toward the sides.
       const f = frames[slot];
       const r0 = Math.max(1.1, sc * 0.045);
-      const led = (x, y, v, blue) => {
-        if (v === 0) { ctx.fillStyle = blue ? "rgba(90,150,230,.2)" : "rgba(110,200,120,.22)"; ctx.beginPath(); ctx.arc(x, y, r0 * 0.8, 0, 6.2832); ctx.fill(); return; }
-        const a = Math.pow(v / 255, 0.75);
+      const led = (x, y, v, blue, face = 1) => {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(S.mode === "front" ? un.rot * Math.PI / 180 : 0); ctx.scale(Math.max(0.12, face), 1);
+        const dim = 0.35 + 0.65 * face;
+        if (v === 0) { ctx.fillStyle = blue ? "rgba(90,150,230,.2)" : "rgba(110,200,120,.22)"; ctx.beginPath(); ctx.arc(0, 0, r0 * 0.8, 0, 6.2832); ctx.fill(); ctx.restore(); return; }
+        const a = Math.pow(v / 255, 0.75) * dim;
         const rgb = blue ? "90,170,255" : "130,255,110";
-        const g = ctx.createRadialGradient(x, y, 0, x, y, r0 * 4.2);
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r0 * 4.2);
         g.addColorStop(0, `rgba(${rgb},${(0.85 * a).toFixed(3)})`); g.addColorStop(1, `rgba(${rgb},0)`);
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r0 * 4.2, 0, 6.2832); ctx.fill();
-        ctx.fillStyle = `rgba(${blue ? "200,230,255" : "225,255,215"},${a.toFixed(3)})`; ctx.beginPath(); ctx.arc(x, y, r0 * 1.15, 0, 6.2832); ctx.fill();
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r0 * 4.2, 0, 6.2832); ctx.fill();
+        ctx.fillStyle = `rgba(${blue ? "200,230,255" : "225,255,215"},${a.toFixed(3)})`; ctx.beginPath(); ctx.arc(0, 0, r0 * 1.15, 0, 6.2832); ctx.fill();
+        ctx.restore();
       };
       const Ls = E.layouts[un.layout];
       if (Ls.positions) {
-        for (let i = 0; i < 144; i++) led(...toScreen(...toWorld(un, D.u[i] / 100, D.v[i] / 100)), f[i], BLUE.has(D.region[i]));
+        if (S.mode === "top") {
+          ctx.globalCompositeOperation = "lighter";                            // heights collapse onto the arc: let them add up
+          for (let i = 0; i < 144; i++) led(...toScreen(...toWorld(un, D.x[i] / 100, D.depth[i] / 100)), f[i], BLUE.has(D.region[i]));
+          ctx.globalCompositeOperation = "source-over";
+        } else if (S.mode === "front") {
+          const cy = Math.cos(S.yaw * Math.PI / 180), sy = Math.sin(S.yaw * Math.PI / 180);
+          for (let i = 0; i < 144; i++) {
+            const face = D.nx[i] * sy + D.ny[i] * cy;                                  // > 0: faces the viewer
+            led(...toScreen(...toWorld(un, (D.x[i] * cy - D.depth[i] * sy) / 100, -D.z[i] / 100)), f[i], BLUE.has(D.region[i]), Math.max(0, face));
+          }
+        } else {
+          for (let i = 0; i < 144; i++) led(...toScreen(...toWorld(un, D.u[i] / 100, D.v[i] / 100)), f[i], BLUE.has(D.region[i]));
+        }
+        // the wipe's leading edge: the line of constant sketch u on the glass, where the firmware thinks the bar is for this unit
+        if (S.effect === "wipe" && S.mode !== "flat" && ks[slot] >= 0) {
+          const hu = (E.wipeHead(ks[slot]) - slot * D.consts.WIPE_PITCH) / 100, g = surfaceAt(hu);
+          let p0, p1;
+          if (S.mode === "front") {
+            const cy = Math.cos(S.yaw * Math.PI / 180), sy = Math.sin(S.yaw * Math.PI / 180), sx = (g.x * cy - g.depth * sy) / 100;
+            p0 = [sx, BOX.v0]; p1 = [sx, BOX.v1];
+          } else {                                                                 // a tick across the glass, outward to inward
+            p0 = [(g.x + 4 * g.nx) / 100, (g.depth + 4 * g.ny) / 100]; p1 = [(g.x - 14 * g.nx) / 100, (g.depth - 14 * g.ny) / 100];
+          }
+          const [x0, y0] = toScreen(...toWorld(un, ...p0)), [x1, y1] = toScreen(...toWorld(un, ...p1));
+          ctx.strokeStyle = "rgba(240,178,74,.6)"; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
+        }
       } else {
         // We know this numbering's ring order and its centre cluster, not where its other LEDs are: draw only those,
         // schematically (ring clockwise from the top, centre in a small circle), and say so.
@@ -311,6 +401,20 @@
   for (const n of E.names) { const o = document.createElement("option"); o.value = n; o.textContent = n; $("effect").appendChild(o); }
   $("effect").value = S.effect;
   $("effect").addEventListener("change", () => { S.effect = $("effect").value; S.t = 0; updateShow(); });
+  const VIEWNOTE = {
+    front: "LEDs placed on the display glass from the owner\'s flattened-pane scan: 29 mm flat (left), the half-circle front with the ring dead centre, 13 mm flat (right). From straight on you see the half circle; the flats are edge on and squeezed against the sides. Turn the viewing angle to look along them. LEDs facing away from the viewer are dimmed. The dashed line is a guide to where the wipe's bar is (the firmware sweeps the flat sketch, so on the real layout it is only roughly a line).",
+    top: "Plan view, viewer at the bottom; the blue line is the display glass (29 mm flat, half circle, 13 mm flat) with the LEDs placed from the scan. The dashed tick is a guide to where the wipe's bar is. Position along the row only; y and rotation are ignored here.",
+    flat: "The sketch as drawn on paper, unrolled. This is not what the wipe sweeps any more (it sweeps the curved positions), so a bar can look uneven here.",
+  };
+  function setYaw(deg) {
+    S.yaw = deg; $("yawval").textContent = String(deg);
+    const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180), xs = planOutline().map(([a, b]) => a * c - b * s);
+    BOXES.front.u0 = Math.min(...xs); BOXES.front.u1 = Math.max(...xs);
+    if (S.mode === "front") fitView();
+  }
+  function setMode(m) { S.mode = m; BOX = BOXES[m]; P = m === "flat" ? 1 : K; $("viewnote").textContent = VIEWNOTE[m]; $("yawrow").style.display = m === "front" ? "" : "none"; if (m === "front") setYaw(S.yaw); fitView(); }
+  $("view").addEventListener("change", () => setMode($("view").value));
+  $("yaw").addEventListener("input", () => setYaw(parseInt($("yaw").value, 10)));
   $("play").addEventListener("click", () => { S.playing = !S.playing; $("play").textContent = S.playing ? "Pause" : "Play"; });
   $("speed").addEventListener("change", () => { S.speed = parseFloat($("speed").value); });
   $("gap").addEventListener("input", () => { S.gapMs = Math.max(0, parseFloat($("gap").value) || 0) * 1000; updateShow(); });
@@ -334,14 +438,14 @@
   cv.addEventListener("pointerdown", (e) => {
     const r = cv.getBoundingClientRect(), [wx, wy] = toWorldFromScreen(e.clientX - r.left, e.clientY - r.top);
     const i = unitAt(wx, wy);
-    S.drag = i >= 0 ? { unit: i, dx: wx - S.units[i].x, dy: wy - S.units[i].y } : { pan: true, sx: e.clientX, sy: e.clientY, cx: S.view.cx, cy: S.view.cy };
+    S.drag = i >= 0 ? { unit: i, dx: wx / P - S.units[i].x, dy: wy / P - S.units[i].y } : { pan: true, sx: e.clientX, sy: e.clientY, cx: S.view.cx, cy: S.view.cy };
     cv.classList.add("dragging"); cv.setPointerCapture(e.pointerId);
   });
   cv.addEventListener("pointermove", (e) => {
     if (!S.drag) return;
     if (S.drag.pan) { S.view.cx = S.drag.cx - (e.clientX - S.drag.sx) / S.view.scale; S.view.cy = S.drag.cy - (e.clientY - S.drag.sy) / S.view.scale; return; }
     const r = cv.getBoundingClientRect(), [wx, wy] = toWorldFromScreen(e.clientX - r.left, e.clientY - r.top);
-    const un = S.units[S.drag.unit]; un.x = wx - S.drag.dx; un.y = wy - S.drag.dy;
+    const un = S.units[S.drag.unit]; un.x = wx / P - S.drag.dx; if (S.mode !== "top") un.y = wy / P - S.drag.dy;
     refreshTableValues(); layoutNote();
   });
   const endDrag = (e) => { S.drag = null; cv.classList.remove("dragging"); try { cv.releasePointerCapture(e.pointerId); } catch (_) {} };
@@ -358,6 +462,7 @@
   // ── start ─────────────────────────────────────────────────────────────────
   resize();
   setUnits(presetUnits("row", 4));
+  setMode("front");
   window.LbSim = { state: S, frame: E.frame, effects: E.effects };      // for the tests and the curious
   requestAnimationFrame(tick);
 })();
