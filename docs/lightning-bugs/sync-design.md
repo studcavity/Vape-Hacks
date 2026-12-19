@@ -10,7 +10,7 @@ sources:
     title: Lightning Bugs README
 ---
 
-Goal: several Pulse X Jam units flash in time with one another, from a shared clock set over SWD from a
+Goal: several Pulse X units flash in time with one another, from a shared clock set over SWD from a
 computer.[^lb-readme] The MCU can accept external signals (pin interrupts, timer capture), but the board offers
 no wired or wireless link besides SWD, and its only clock is an RC oscillator that drifts. So the design is "set
 the clock once, correct it often".[^lb-readme]

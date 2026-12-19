@@ -1,0 +1,36 @@
+---
+type: Reference
+title: "Units"
+description: "The physical units we flash: all regular Geek Bar Pulse X, all sealed; which one is the canary and what has been checked on which."
+tags: [lightning-bugs, units, canary, pulse-x]
+generated: { by: "claude-code/claude-sonnet-5-5", at: "2026-12-19T00:00:00Z" }
+sources:
+  - id: owner
+    resource: conversation with the units' owner, 2026-12-19
+    title: Owner's statement of models and names
+  - id: flash-py
+    resource: https://github.com/studcavity/Vape-Hacks/blob/main/lightning_bugs/tools/lb_flash.py
+    title: lb_flash.py (canary-first policy, .lb_canary.json)
+---
+
+All three units are regular **Geek Bar Pulse X** (not the Pulse X **Jam** that the upstream project targets), and all are **sealed**.[^owner]
+
+| Name (owner's) | Short UID | Model | State |
+|---|---|---|---|
+| Orange Fucking Fab | `18-54bdc600` | Pulse X | **The canary.** Wired for SWD; a flash backup exists (owner holds it). Has run `lb_scan`, `lb_sweep`, the light show 0.4.1 and 0.5.0 (comet and wipe watched and correct). |
+| pink&blue | not read yet | Pulse X | Not used before as far as the repo records. No backup in this repo. |
+| Blackberry Blueberry | not read yet | Pulse X | Same. |
+
+**What "canary" means here.** `lb_flash.py` flashes a sealed unit only with a build that has already passed on the canary (recorded by hash in the git-ignored `.lb_canary.json`).[^flash-py]
+Because the canary and the new units are the same model, a canary pass is meaningful for them. It would not be for a Jam.
+
+**Checked on a Pulse X (the canary):** the MCU is a PY32F030 flashed as `py32f030x8`; the PLS916H display protocol works; the LED numbering is the third-party Pulse X sketch's, not upstream's
+([layout](../display/led-frame-layout.md)).
+
+**Not checked (README's canary-only list):** that "USB input" follows plugging, that each slide-switch position wakes the unit from sleep, that SWD and `millis()` are right after a wake, and that the 3.60 V
+low-battery latch behaves. Until they are, a sealed unit is exposed to the 3.40 V floor as its only protection if one of the assumptions is wrong.
+
+**A Pulse X Jam** is untested: its LED numbering may follow upstream's tables, and the show would then draw the wrong LEDs. Add a model id before flashing one (`lb_catalog.py`), and run `lb_sweep` (MID band, J) on it first.
+
+[^owner]: Owner's statement of models and names
+[^flash-py]: lb_flash.py (canary-first policy, .lb_canary.json)

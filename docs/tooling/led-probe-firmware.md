@@ -30,7 +30,7 @@ third-party sketch's byte/bit map disagree, and our positions are only tied to t
 |---|---|---|
 | Question | Which LED does byte N (and bit B of it) light? | Do the positions and orders we think we know hold up? |
 | HIGH band | Byte lap: each byte alone at `0xFF` | **S**: byte = sketch number, with our positions: region walk, bar sweeps, expanding ring |
-| MID band | Bit lap: each byte alone, `0x01, 0x02 ... 0x80` | **J**: byte = upstream's Jam tables: group walk, comets round the rings, bar fill, columns |
+| MID band | Bit lap: each byte alone, `0x01, 0x02 ... 0x80` | **J**: byte = upstream's tables (written for the Pulse X **Jam**; run this on a Jam to see whether they hold there): group walk, comets round the rings, bar fill, columns |
 | LOW band | dark, idle | dark, idle |
 | Sketch id, own version | 1, firmware 0.1.0 | 2, firmware 0.1.0 |
 

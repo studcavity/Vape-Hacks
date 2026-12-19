@@ -1,6 +1,6 @@
 # Lightning Bugs
 
-Goal: sync multiple Geek Bar Pulse X Jam devices (PY32F030EK28) to a computer for a shared time base, then run LED effects on a common tempo/cadence.
+Goal: sync multiple Geek Bar Pulse X devices (PY32F030EK28; the hardware notes come from the upstream project, which targets the Pulse X Jam) to a computer for a shared time base, then run LED effects on a common tempo/cadence.
 
 This document is an initial feasibility assessment. Hardware details come from general PY32F030 family knowledge plus the existing firmware in `../PY32F030EK28 - Geek Bar Pulse X Jam/`. **Verify pin alternate functions and clock specs against the reference manual and datasheet in that directory before committing to a design.**
 

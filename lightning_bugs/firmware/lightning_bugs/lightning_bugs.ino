@@ -1,5 +1,6 @@
 /*
- * Lightning Bugs — synchronized light show for the Geek Bar Pulse X Jam
+ * Lightning Bugs — synchronized light show for the Geek Bar Pulse X
+ * (the LED numbering is the Pulse X's, verified on the canary; a Pulse X Jam may number its LEDs differently)
  * (PY32F030EK28 + PLS916H LED driver).
  *
  * Every device synced with host/lb_sync.py runs the same show at the same
