@@ -16,7 +16,7 @@ sources:
 | Short UID | `15-4ce8b200` (UID `56345041153833354ce8b200787c0447`) |
 | Model | Not stated; assumed a regular Geek Bar Pulse X, sealed, until the dump says otherwise |
 | Stock image / layout | **J image (upstream's Jam image), layout `pnb`**, same as pink&blue ([revisions](../../hardware/revisions.md)). Confirmed by eye with `lb_scan` (see the log). |
-| State (2026-12-20) | Running the `lb_scan` probe (0.1.0); the show (0.6.0 `b649318f`) with layout `pnb` stored in flash is to be put back |
+| State (2026-12-20) | Running the `lb_hash` probe (0.1.0); the show (0.6.0 `b649318f`) with layout `pnb` stored in flash is to be put back |
 
 ## Log
 
@@ -33,6 +33,7 @@ sources:
   - **Bars and columns:** "somewhat ordered but somewhat not".
   - Same results the notes on pink&blue led us to expect: upstream's tables hold for digits, ring (to within the byte 45 issue), centre and icons, and not for the outer ring, bars and columns.
 - **2026-12-20, mask artifacts (owner):** in the `lb_scan` byte lap most bytes in the left and right panes looked like several LEDs lit, because of the silk-screen-like mask over the LEDs; one LED can look like several spots. So spots must be read by code, not counted; this is why `lb_hash` decodes by code ([probes](../../tooling/led-probe-firmware.md)). The owner also said Peach Jam and pink&blue (and not Blue Rancher, which was misattributed and has no dump) share the byte mapping; each unit's mask differs.
+- **2026-12-20, `lb_hash` flashed** with `--canary` (probe 0.1.0, sketch id 3, built from the committed tree, canary record `2d1e67eab32a`); three SWD reconnect checks passed. Middle switch position = left pane run, fully on = right pane run. Photos not taken yet.
 - **Not known:** whether it is a Pulse X shipping the Jam image or a Jam sold under another name (the dump cannot say, as for pink&blue); the right side (105 to the end) byte by byte (the owner is pretty sure of it, see above). A `pnb` unit has no LED positions, so it plays the comet during a wipe.
 
 [^owner]: Owner's statement that Peach Jam is a new unit to analyse
