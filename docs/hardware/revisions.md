@@ -79,7 +79,7 @@ Known stock images (the sha256 is of the dump with the data page blanked):
 | 45 to 48 | the X: **4 strokes only** (the owner never saw it light again later in the lap) | `lb_scan` |
 | 49 | droplet | `lb_scan` |
 | 50 to 104 | the left side (55 LEDs) | `lb_scan` |
-| 105 to 143 | the right side (39 LEDs) | `lb_scan`; the owner later confirmed bytes 133 to 143 are on the right too (133 first looked "kind of in the middle") |
+| 105 to 143 | the right side (39 LEDs; the owner later said that on Peach Jam, which matches this map, byte 133 is one LED straddling below the bottom digits, 105 to 132 and 134 to the end are right side, pretty sure, 2026-12-20) | `lb_scan`; the owner later confirmed bytes 133 to 143 are on the right too (133 first looked "kind of in the middle") |
 
 The ring's bytes run **counterclockwise as they rise** (owner, 2026-12-19; checked by watching the show's comet go round in order), so the `pnb` table lists them 44 down to 33 to make the comet clockwise like the sketch layout's. Not yet known: where the circle starts, where the left and right LEDs sit. This is the `pnb` layout's real table. Compared with the `sketch` numbering it is a different panel: the X has 4 strokes (the Pulse X canary has 12), the bolt and droplet are single LEDs at 32 and 49, and the digits are at 0 to 31. Upstream's table for the same image says ring 33 to 45 and centre 46 to 48, so upstream is off by one byte at the ring/X boundary (byte 45) for this unit.
 
