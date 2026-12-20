@@ -23,7 +23,7 @@ Each unit has its own history in [units/](units/index.md); this page keeps what 
 | Strawberry B-Burst | `09-5c438500` | 0.6.0 `b649318f`, slot 0 of 3, wipe; wakes only from the power cable when on stock | [log](units/strawberry-b-burst.md) |
 | pink&blue | `0c-567f4f00` | Stock firmware (its image is upstream's *Jam* image, layout `pnb`) | [log](units/pink-and-blue.md) |
 | Blue Rancher | not read yet | Untouched, no dump | [log](units/blue-rancher.md) |
-| Peach Jam | not read yet | Added 2026-12-20; no dump yet, image/layout unknown | [log](units/peach-jam.md) |
+| Peach Jam | not read yet | Stock firmware, dumped 2026-12-20: upstream's Jam image, layout `pnb` (like pink&blue); not flashed | [log](units/peach-jam.md) |
 
 **Current row (2026-12-20):** slot 0 Strawberry B-Burst, slot 1 Blackberry Blueberry, slot 2 Orange, all `wipe`, `--nslots 3`, a show every 15 s, flashed with 0.6.0 build `b649318f` (commit `b649318`). The row of 2026-12-19 (Orange, Strawberry, Blackberry; and the owner's earlier plan with pink&blue in slot 1) is in the unit logs.
 
