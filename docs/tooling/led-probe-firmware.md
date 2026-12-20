@@ -36,7 +36,7 @@ third-party sketch's byte/bit map disagree, and our positions are only tied to t
 
 `lb_sync.py info` names the sketch (`firmware 0.1.0 (sketch lb_scan, build …)`); the ids and the versioning rule are in [sketch ids](../lightning-bugs/sketch-ids.md).
 
-Which switch position gives which band is **not yet verified** ([mode switch](../hardware/mode-switch.md)); flip it and see.
+Which switch position gives which band (owner, 2026-12-20, every unit tested so far): the **middle** position reads HIGH, and **fully on** reads MID ([mode switch](../hardware/mode-switch.md)). Which end gives LOW was not reported.
 No button is needed. The mode changes within about 25 ms of moving the switch, and every lap or sequence starts again from its beginning.
 
 **Build and flash** (canary only; the unit must already be backed up with `dump`):[^probe-common]
