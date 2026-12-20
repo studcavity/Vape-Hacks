@@ -20,7 +20,7 @@ Two stock firmware images are in the units we hold, and they number the LEDs dif
 
 | Image | Units | LED numbering | How it shows in the dump |
 |---|---|---|---|
-| **J** (upstream's Jam image) | pink&blue `0c-567f4f00`; Peach Jam (dump matches, layout unconfirmed) | upstream's `matrix_map.h` tables | Byte-identical to the upstream project's `backup_flash.bin` in bytes `0x0000` to `0xEFFF`; it contains upstream's `HALO_MAP` (`33..45, 48, 47, 46`) at `0x77FA`. |
+| **J** (upstream's Jam image) | pink&blue `0c-567f4f00`; Peach Jam (dump matches; layout confirmed by eye through byte 104, right side likely) | upstream's `matrix_map.h` tables | Byte-identical to the upstream project's `backup_flash.bin` in bytes `0x0000` to `0xEFFF`; it contains upstream's `HALO_MAP` (`33..45, 48, 47, 46`) at `0x77FA`. |
 | **S** (third-party sketch numbering) | Blackberry Blueberry `0d-59b10b01`; the canary Orange `18-54bdc600` (confirmed on hardware with `lb_scan`/`lb_sweep`; its dump is not in this sandbox) | the sketch's numbering | A different build (57% of bytes equal; different vector table). It contains our confirmed ring table `30..39, 56..59` as a literal array at `0x6DDA`. |
 
 ## The registry
@@ -40,7 +40,7 @@ Known stock images (the sha256 is of the dump with the data page blanked):
 
 | Masked sha256 | Layout | Seen on |
 |---|---|---|
-| `c71b0e3dbe97…` | `pnb` | the upstream project's `backup_flash.bin`; pink&blue; Peach Jam (dumped 2026-12-20, not yet confirmed by eye) |
+| `c71b0e3dbe97…` | `pnb` | the upstream project's `backup_flash.bin`; pink&blue; Peach Jam (dumped 2026-12-20; `lb_scan` by eye agrees with pink&blue's map) |
 | `aff8d5a694ca…` | `sketch` | Strawberry B-Burst (same image, dumped 2026-12-19) and Blackberry Blueberry (layout from its table signature, **confirmed by eye**: its comet and wipe look right under `sketch`, owner 2026-12-19) |
 
 ## Procedure for a new unit
