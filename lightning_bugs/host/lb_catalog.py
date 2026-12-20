@@ -46,6 +46,7 @@ SKETCHES = [
     Sketch(0, "lightning_bugs", "the synchronized light show (default; also what pre-field builds report)"),
     Sketch(1, "lb_scan", "LED probe: which LED does frame byte N (and bit B) light"),
     Sketch(2, "lb_sweep", "LED probe: spatial sweeps under two byte-mapping hypotheses"),
+    Sketch(3, "lb_hash", "LED probe: binary-coded subsets of one pane, photographed to map many LEDs at once"),
 ]
 SKETCH_NAMES = {s.id: s.name for s in SKETCHES}
 

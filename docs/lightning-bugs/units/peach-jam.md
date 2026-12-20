@@ -32,6 +32,7 @@ sources:
   - **Comets:** run **counterclockwise**, and the very last LED in the sequence is on the centre logo, so the table may be off by one. Inference, not observed: upstream's `HALO_MAP` is `33..45, 48, 47, 46`, and byte 45 is an X stroke on a `pnb` unit (12-LED ring, 33 to 44), which fits "off by one at the ring/X boundary" ([revisions](../../hardware/revisions.md)).
   - **Bars and columns:** "somewhat ordered but somewhat not".
   - Same results the notes on pink&blue led us to expect: upstream's tables hold for digits, ring (to within the byte 45 issue), centre and icons, and not for the outer ring, bars and columns.
+- **2026-12-20, mask artifacts (owner):** in the `lb_scan` byte lap most bytes in the left and right panes looked like several LEDs lit, because of the silk-screen-like mask over the LEDs; one LED can look like several spots. So spots must be read by code, not counted; this is why `lb_hash` decodes by code ([probes](../../tooling/led-probe-firmware.md)). The owner also said Peach Jam and pink&blue (and not Blue Rancher, which was misattributed and has no dump) share the byte mapping; each unit's mask differs.
 - **Not known:** whether it is a Pulse X shipping the Jam image or a Jam sold under another name (the dump cannot say, as for pink&blue); the right side (105 to the end) byte by byte (the owner is pretty sure of it, see above). A `pnb` unit has no LED positions, so it plays the comet during a wipe.
 
 [^owner]: Owner's statement that Peach Jam is a new unit to analyse

@@ -59,7 +59,7 @@ lightning_bugs/
     └── matrix_map.h        LED map (copied from the main firmware)
 ```
 
-`firmware/lb_scan`, `firmware/lb_sweep` and `firmware/lb_probe_common` are canary-only LED-mapping probes, built with `lb_flash.py --sketch NAME`; see [LED mapping probes](../docs/tooling/led-probe-firmware.md).
+`firmware/lb_scan`, `firmware/lb_sweep`, `firmware/lb_hash` and `firmware/lb_probe_common` are canary-only LED-mapping probes, built with `lb_flash.py --sketch NAME`; see [LED mapping probes](../docs/tooling/led-probe-firmware.md).
 
 ## How sync works
 

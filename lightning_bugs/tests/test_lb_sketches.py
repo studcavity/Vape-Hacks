@@ -53,7 +53,7 @@ def test_docs_table_matches_the_registry():
 
 
 @pytest.mark.skipif(CXX is None, reason="no C++ compiler")
-@pytest.mark.parametrize("sketch, version", [("lightning_bugs", (0, 6, 0)), ("lb_scan", (0, 1, 0)), ("lb_sweep", (0, 1, 0))])
+@pytest.mark.parametrize("sketch, version", [("lightning_bugs", (0, 6, 0)), ("lb_scan", (0, 1, 0)), ("lb_sweep", (0, 1, 0)), ("lb_hash", (0, 1, 0))])
 def test_each_sketch_builds_its_id_and_its_own_version_into_the_header(tmp_path, sketch, version):
     exe = tmp_path / "ident"
     ino = FW / sketch / f"{sketch}.ino"
@@ -71,7 +71,7 @@ def test_each_sketch_builds_its_id_and_its_own_version_into_the_header(tmp_path,
 
 def test_probe_versions_are_not_the_light_shows_series():
     """The probes used to borrow 0.90 / 0.91 to stand apart from the light show; the sketch id does that now."""
-    for name in ("lb_scan", "lb_sweep"):
+    for name in ("lb_scan", "lb_sweep", "lb_hash"):
         text = (FW / name / f"{name}.ino").read_text()
         assert "#define LB_FW_MINOR 1" in text and "0.90" not in text and "0.91" not in text
 

@@ -20,7 +20,7 @@ Every firmware under `lightning_bugs/firmware/` that includes `lb_sync.h` carrie
 can read any of them. The block header says which one it is: **bits 8 to 15 of header word 6 (`fw_flags`) are the sketch id**
 (one byte). Bit 0 of the same word is still "built from a dirty tree"; all other bits are 0.[^sync-h]
 
-Word 4 (`fw_version`) is then **that sketch's own version**. The light show is 0.4.x; `lb_scan` and `lb_sweep` each started
+Word 4 (`fw_version`) is then **that sketch's own version**. The light show is 0.4.x; `lb_scan`, `lb_sweep` and `lb_hash` each started
 at 0.1.0 and move independently. `info` prints the sketch name for any sketch other than the light show:
 `firmware 0.1.0 (sketch lb_scan, build abb4b4f9), wire format 4.0`.
 
@@ -29,6 +29,7 @@ at 0.1.0 and move independently. `info` prints the sketch name for any sketch ot
 | 0 | `lightning_bugs` | the synchronized light show (default; also what any build from before this field reports) |
 | 1 | `lb_scan` | LED probe: which LED does frame byte N (and bit B) light |
 | 2 | `lb_sweep` | LED probe: spatial sweeps under two byte-mapping hypotheses |
+| 3 | `lb_hash` | LED probe: binary-coded subsets of one pane, photographed to map many LEDs at once |
 
 The table is kept in `host/lb_catalog.py` (`SKETCHES`); `tests/test_lb_sketches.py` checks it against this page, the directories
 under `firmware/`, and the `#define LB_SKETCH_ID` in each sketch.[^catalog]

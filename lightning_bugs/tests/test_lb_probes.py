@@ -283,3 +283,64 @@ def test_a_low_battery_stops_the_sequence_and_latches_the_policy(sweep_exe):
     out = subprocess.run([str(sweep_exe), "lowbatt", "J"], capture_output=True, text=True, check=True).stdout
     assert "done=0" in out and "latched=1" in out
     assert int(re.search(r"elapsed=(\d+)", out)[1]) < 44000
+
+
+# ─── lb_hash ─────────────────────────────────────────────────────────────────
+sys.path.insert(0, str(LB / "host"))
+import lb_hash  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def hash_exe(tmp_path_factory):
+    return build(tmp_path_factory, "hash_driver")
+
+
+def hash_scenes(exe, band):
+    """The run's scenes, in order: (label number, {byte: value} for the bytes above the digit row). Dark gaps dropped."""
+    out = subprocess.run([str(exe), str(band)], capture_output=True, text=True, timeout=300, check=True).stdout.split("\n")
+    boot = next(i for i, line in enumerate(out) if line.startswith("boot_done"))
+    scenes = []
+    for line in out[boot + 1:]:
+        m = re.match(r"t=(\d+) bytes=(.*)", line)
+        if m and m[2]:
+            lit = {int(a): int(b) for a, b in (kv.split(":") for kv in m[2].split(","))}
+            scenes.append((decode_label([b for b in lit if b < 16]), {b: v for b, v in lit.items() if b >= 16}))
+    return scenes, out[-2]
+
+
+@pytest.mark.parametrize("band, pane", [(2, "left"), (1, "right")])
+def test_hash_scenes_follow_the_codes_and_are_labelled(hash_exe, band, pane):
+    scenes, tail = hash_scenes(hash_exe, band)
+    assert "run_done=1" in tail
+    assert [n for n, _ in scenes] == [lb_hash.scene_number(pane, s) for s in range(lb_hash.SCENES)]
+    base, count, _ = lb_hash.PANES[pane]
+    for s, (_, lit) in enumerate(scenes):
+        assert set(lit) == lb_hash.scene_bytes(pane, s), f"scene {s}"
+        assert set(lit.values()) == {0x80}
+        assert all(base <= b < base + count for b in lit)
+    assert set(scenes[0][1]) == set(range(base, base + count))
+
+
+@pytest.mark.parametrize("pane", ["left", "right"])
+def test_hash_codes_name_every_byte_and_a_misread_bit_is_caught(pane):
+    codes = lb_hash.pane_codes(pane)
+    base, count, _ = lb_hash.PANES[pane]
+    assert len(codes) == count and len(set(codes.values())) == count
+    for c in codes.values():
+        assert 0 < c < 1 << lb_hash.BITS and bin(c).count("1") % 2 == 0
+        for bit in range(lb_hash.BITS):
+            assert (c ^ (1 << bit)) not in codes.values(), "one flipped bit must not land on another byte"
+    # read back from the scenes alone, the way a photo decoder would
+    pattern = {b: sum(1 << (s - 1) for s in range(1, lb_hash.SCENES) if b in lb_hash.scene_bytes(pane, s)) for b in codes}
+    assert pattern == codes
+    assert lb_hash.lookup(pane) == {c: b for b, c in codes.items()}
+
+
+def test_hash_panes_are_the_left_and_right_fields_and_do_not_overlap_the_digits():
+    assert lb_hash.PANES["left"][:2] == (50, 55) and lb_hash.PANES["right"][:2] == (105, 39)
+    assert lb_hash.PANES["left"][0] + lb_hash.PANES["left"][1] == lb_hash.PANES["right"][0]
+    assert lb_hash.PANES["right"][0] + lb_hash.PANES["right"][1] == 144
+    # about half of each pane is lit per scene: the codes are mostly weight 4
+    for pane in lb_hash.PANES:
+        frac = sum(bin(c).count("1") for c in lb_hash.pane_codes(pane).values()) / (lb_hash.BITS * len(lb_hash.pane_codes(pane)))
+        assert 0.4 < frac < 0.6

@@ -1,7 +1,7 @@
 ---
 type: Procedure
 title: "LED mapping probes: lb_scan and lb_sweep"
-description: "Two canary-only firmwares that find which frame byte lights which LED and whether our approximate LED positions hold on the glass: how to build, flash, film and read them."
+description: "Three canary-only firmwares that find which frame byte lights which LED and whether our approximate LED positions hold on the glass: how to build, flash, film and read them."
 tags: [tooling, firmware, leds, layout, canary]
 generated: { by: "claude-code/claude-sonnet-5-5", at: "2026-12-19T00:00:00Z" }
 status: draft
@@ -12,6 +12,9 @@ sources:
   - id: lb-sweep
     resource: https://github.com/studcavity/Vape-Hacks/blob/main/lightning_bugs/firmware/lb_sweep/lb_sweep.ino
     title: lb_sweep.ino
+  - id: lb-hash
+    resource: https://github.com/studcavity/Vape-Hacks/blob/main/lightning_bugs/firmware/lb_hash/lb_hash.ino
+    title: lb_hash.ino
   - id: probe-common
     resource: https://github.com/studcavity/Vape-Hacks/blob/main/lightning_bugs/firmware/lb_probe_common/lb_probe_common.h
     title: lb_probe_common.h
@@ -85,3 +88,16 @@ boot-pin route in [SWD recovery plan](swd-recovery-plan.md) apply as for any bui
 [^probe-common]: lb_probe_common.h
 [^lb-scan]: lb_scan.ino
 [^lb-sweep]: lb_sweep.ino
+
+## `lb_hash`: map a whole pane from a handful of photos
+
+Mapping the left (50 to 104, 55 bytes) and right (105 to 143, 39 bytes) fields byte by byte is slow, and filming it is hard. `lb_hash` (sketch id 3, firmware 0.1.0) lights **subsets** of one pane per scene and shows the scene number on the top digits, so a few photos name every byte.[^lb-hash]
+
+- **Scenes (8 per pane):** scene 0 lights the whole pane (the reference: finds every LED and aligns the photos). Scene *s* (1 to 7) lights byte *i* of the pane iff bit *s*-1 of its 7-bit code is set. Codes are the 63 even-weight values (weight 4 first, then 2, then 6), each byte its own, so about half the pane is lit per scene and **one misread bit is detected**, not silently wrong. `host/lb_hash.py` mirrors the codes; `tests/test_lb_probes.py` checks the sketch against it.
+- **Switch:** the middle position (reads HIGH) plays the **left** pane; fully on (reads MID) plays the **right** pane; the other end is dark ([mode switch](../hardware/mode-switch.md)).
+- **Labels:** left run 0 to 7, right run 10 to 17, on the top digit row. Each scene is held 10 s (the frame is resent every second) with a 0.3 s dark gap, and the 8 scenes repeat. Pane bytes are lit at `0x80`, not `0xFF`, so neighbouring LEDs bloom into each other less.
+- **Reading the photos: by code, never by counting spots.** The mask over the LEDs can make one LED look like several spots (the owner saw this on most bytes in the `lb_scan` byte lap, 2026-12-20). Spots that light in exactly the same scenes are one byte. Report per byte both its **shape** (all its spots, with extent) and a **centroid**.
+- **What the code cannot settle:** two neighbouring bytes that bleed into one spot show the OR of their codes, which parity does not always catch. The check is the count: the number of distinct valid codes found against the expected 55 or 39. Such spots are listed as ambiguous, not guessed. Bytes never seen (dead LEDs, hidden by the mask) are listed.
+- **Photos:** handheld is fine; every photo should include the digits, and the reference scene gives each coded photo something to align against. Two shots per scene guard against blur.
+
+[^lb-hash]: lb_hash.ino
