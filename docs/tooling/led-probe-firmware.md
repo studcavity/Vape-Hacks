@@ -91,7 +91,7 @@ boot-pin route in [SWD recovery plan](swd-recovery-plan.md) apply as for any bui
 
 ## `lb_hash`: map a whole pane from a handful of photos
 
-Mapping the left (50 to 104, 55 bytes) and right (105 to 143, 39 bytes) fields byte by byte is slow, and filming it is hard. `lb_hash` (sketch id 3, firmware 0.1.0) lights **subsets** of one pane per scene and shows the scene number on the top digits, so a few photos name every byte.[^lb-hash]
+Mapping the left (50 to 104, 55 bytes) and right (105 to 143, 39 bytes) fields byte by byte is slow, and filming it is hard. `lb_hash` (sketch id 3, firmware 0.1.0) lights **subsets** of one pane per scene and shows the scene number on the top digits, so a few photos name every byte.[^lb-hash] The full method, the decode tool and the lessons are in [Mapping LEDs from photos](../lightning-bugs/mapping-leds-from-photos.md).
 
 - **Scenes (8 per pane):** scene 0 lights the whole pane (the reference: finds every LED and aligns the photos). Scene *s* (1 to 7) lights byte *i* of the pane iff bit *s*-1 of its 7-bit code is set. Codes are the 63 even-weight values (weight 4 first, then 2, then 6), each byte its own, so about half the pane is lit per scene and **one misread bit is detected**, not silently wrong. `host/lb_hash.py` mirrors the codes; `tests/test_lb_probes.py` checks the sketch against it.
 - **Switch:** the middle position (reads HIGH) plays the **left** pane; fully on (reads MID) plays the **right** pane; the other end is dark ([mode switch](../hardware/mode-switch.md)).
