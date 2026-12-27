@@ -14,7 +14,7 @@
  * PY32F030 datasheet V1.8, section 5.3.18, Table 5-28 (PDF page 67): VREFINT is
  * 1.17 V min, 1.2 V typ, 1.23 V max (about +/-2.5 %). See
  * docs/references/ds-vrefint.md.
- * So a "3.60 V" reading can be 3.5-3.7 V. The thresholds leave room for that:
+ * So a "3.71 V" reading can be 3.6-3.8 V. The thresholds leave room for that:
  * the cell is not at risk until about 3.0 V.
  *
  * Rules
@@ -30,9 +30,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define LB_LOW_MV           3600u     // at or below this, confirmed, means "protect the cell"
+#define LB_LOW_MV           3710u     // at or below this, confirmed, means "protect the cell"
 #define LB_RECOVER_MV       3750u     // latched "low" is released at or above this
-#define LB_FLOOR_MV         3400u     // latches even if the USB input says "charging"
+#define LB_FLOOR_MV         3660u     // latches even if the USB input says "charging"
 #define LB_LOW_CONFIRM      3u        // consecutive readings (10 s apart) needed to latch
 #define LB_WAKE_WINDOW_MS   60000u    // awake time after a wake, or after latching
 #define LB_MAX_SWITCH_TOGGLES 4u      // more switch edges than this in one window = chatter

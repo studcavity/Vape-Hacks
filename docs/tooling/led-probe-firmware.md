@@ -52,7 +52,7 @@ python3 tools/lb_flash.py flash --canary                    # put the light show
 ```
 
 Safety is the same as the light show: the 3 s boot guard runs first (`lb_sync.py hold` parks the chip for a reflash; the display
-flashes at 2 Hz meanwhile and glows dim while held), no STOP or STANDBY, no pin changes beyond the display pins, and the low-battery policy still applies (below 3.60 V the
+flashes at 2 Hz meanwhile and glows dim while held), no STOP or STANDBY, no pin changes beyond the display pins, and the low-battery policy still applies (below 3.71 V the
 display goes dark and the unit idles awake until it is charged, so SWD stays reachable). While they run, the unit never sleeps, so leave it
 on charge or finish within a few hours.
 

@@ -21,7 +21,7 @@
  * temperature and keeps the chip UID in the sync block (see lb_sync.h).
  *
  * Battery protection (lb_power_policy.h): the cell has no protection circuit, so
- * once the supply stays at or below 3.60 V the unit stops showing, gives you a
+ * once the supply stays at or below 3.71 V the unit stops showing, gives you a
  * 60 s awake window (SWD reachable), then sleeps in STOP mode until the slide
  * switch moves or USB power appears. Every wake opens another 60 s window and
  * then, if the battery is still low, sleeps again, so accidental wakes cost
