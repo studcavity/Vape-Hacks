@@ -184,6 +184,9 @@ static uint32_t lbAdcAvg(uint32_t ch, int n = 4) {
     return (a + n / 2) / n;
 }
 
+static void (*lbBlankHook)() = nullptr;    // set by lbPowerBegin (lb_base.h)
+#define LB_BATT_MAX_LATE_MS 5000
+
 static void lbTempSample() {
     analogReadResolution(12);
     uint32_t vref = lbAdcAvg(AVREF);
@@ -211,8 +214,14 @@ static void lbTempSample() {
 // Take a reading if one is due and at least `spare_us` remain before something
 // that needs steady timing. The ADC calls are slow compared with one millisecond.
 static void lbTempService(int64_t spare_us) {
-    if (spare_us < 300000) return;
-    if ((int32_t)(millis() - lbTempDueMs) < 0) return;
+    int32_t late = (int32_t)(millis() - lbTempDueMs);
+    if (late < 0) return;
+    if (spare_us < 300000) {
+        // No dark gap for too long (back-to-back shows): the battery reading must not starve, so make one.
+        if (late < LB_BATT_MAX_LATE_MS || !lbBlankHook) return;
+        lbBlankHook();
+        delay(5);
+    }
     lbTempSample();
     lbTempDueMs = millis() + LB_TEMP_EVERY_MS;
 }
@@ -276,7 +285,9 @@ static bool lbWaitUntil(int64_t targetUs, bool (*keepGoing)() = nullptr) {
 static void lbBootGuard(uint32_t ms = 3000, void (*indicator)(uint32_t) = nullptr) {
     lbIdentityInit();
     uint32_t start = millis();
-    while ((millis() - start) < ms || lbBlock.hold) {
+    // A host hold must not drain the cell: keep reading it, and give up the hold once it is low.
+    while ((millis() - start) < ms || (lbBlock.hold && !lbPower.latched)) {
+        lbTempService(0);
         if (indicator) indicator(millis() - start);
         delay(10);
     }
