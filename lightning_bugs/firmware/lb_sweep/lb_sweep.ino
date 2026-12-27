@@ -35,7 +35,7 @@
  *  straight down their sides and the two columns are different LEDs (upstream's two column tables share
  *  nine entries, so at least one is probably wrong).
  *
- * Safety: boot guard first, no pin-mode changes beyond the display pins, no STOP, battery policy applies
+ * Safety: boot guard first, no pin-mode changes beyond the display pins, battery protection applies (STOP when low)
  * (lb_probe_common.h).
  */
 #define LB_SKETCH_ID 2          // host/lb_catalog.py SKETCHES, docs/lightning-bugs/sketch-ids.md
@@ -196,7 +196,7 @@ static bool play(Band band, bool (*render)(uint32_t)) {
         sendFrame();
         if (frameIsDark()) lbTempService(1000000);             // battery readings only with the LEDs off
         int32_t rem = (int32_t)(t0 + (k + 1) * STEP_MS - millis());
-        if (rem > 0 ? !probeWait((uint32_t)rem, band) : (probeBand() != band || !probeBatteryOk())) return false;
+        if (rem > 0 ? !probeWait((uint32_t)rem, band) : (probeBand() != band || !lbPowerOk())) return false;
     }
 }
 
@@ -205,8 +205,9 @@ void setup() {
 }
 
 void loop() {
+    if (lbPowerGate()) return;           // low battery: window, or sleep until woken
     Band band = probeBand();
-    if (band == BAND_LOW || !probeBatteryOk()) { probeIdle(); return; }
+    if (band == BAND_LOW) { probeIdle(); return; }
     probeLedsOn();
     play(band, band == BAND_HIGH ? renderSketch : renderJam);
 }

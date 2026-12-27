@@ -6,10 +6,9 @@
  * lightning_bugs.ino does, and keep its safety habits:
  *   - the 3 s boot guard (lb_sync.h) comes first, before anything else runs, so SWD is reachable and
  *     `lb_sync.py hold` can park the chip for a reflash;
- *   - no STOP/STANDBY, no clock or pin-mode changes beyond the display pins: the chip is always
- *     reachable over SWD;
- *   - the low-battery policy (lb_power_policy.h) still applies: below the threshold the display goes
- *     dark and the unit idles (awake, not asleep) until it is charged or USB appears.
+ *   - no clock or pin-mode changes beyond the display pins, the slide switch and USB sense;
+ *   - the battery protection of lb_base.h applies as in the show: below the threshold the display goes dark
+ *     and after the wake window the unit sleeps in STOP (unreachable over SWD until the switch or USB wakes it).
  *
  * The slide switch (PA2, read as an ADC value) picks the mode, and moving it takes effect at once:
  *   LOW  (< 20 counts, PA2 shorted to GND)  dark and idle
@@ -22,7 +21,7 @@
 #include <Arduino.h>
 #include <string.h>
 #include "../lightning_bugs/matrix_map.h"
-#include "../lightning_bugs/lb_sync.h"
+#include "../lightning_bugs/lb_base.h"
 
 // ─── PLS916H bit-bang SPI (PA9 = SCK, PA12 = MOSI), as in lightning_bugs.ino ──
 #define SCK_H()   GPIOA->BSRR = (1u << 9)
@@ -78,6 +77,8 @@ static void ledsDark() {                  // blank the driver, then cut its powe
     ledPower(false);
 }
 
+static void probeBlank() { clearFrame(); sendFrame(); }
+
 // ─── Slide switch ────────────────────────────────────────────────────────────
 enum Band { BAND_LOW = 0, BAND_MID = 1, BAND_HIGH = 2 };
 
@@ -91,7 +92,6 @@ static Band probeBand() {
 // ─── Waiting that notices the switch and the battery ─────────────────────────
 // Sleep (WFI, woken by SysTick) for ms. Returns false at once if the switch left `band` or the battery
 // policy says stop, so a mode change takes effect within ~25 ms.
-static bool probeBatteryOk() { return lbPowerAction(&lbPower, millis()) == LB_PWR_RUN; }
 
 static bool probeWait(uint32_t ms, Band band) {
     uint32_t start = millis(), lastCheck = start;
@@ -100,9 +100,11 @@ static bool probeWait(uint32_t ms, Band band) {
             lastCheck = millis();
             if (probeBand() != band) return false;
         }
+        lbTempService(0);                                  // forces a reading if none for too long
+        if (!lbPowerOk()) return false;
         __WFI();
     }
-    return probeBatteryOk();
+    return lbPowerOk();
 }
 
 // Power the driver and give it its lead time before the first frame (as lightning_bugs.ino does).
@@ -123,10 +125,10 @@ static bool probeGap(uint32_t ms, Band band) {
     return probeWait(ms, band);
 }
 
-// Awake and dark with the driver unpowered, SWD reachable, until the switch leaves LOW and the battery is fine.
+// Awake and dark with the driver unpowered, SWD reachable, until the switch leaves LOW or the battery is low.
 static void probeIdle() {
     ledsDark();
-    while (probeBand() == BAND_LOW || !probeBatteryOk()) {
+    while (probeBand() == BAND_LOW && lbPowerOk()) {
         lbTempService(1000000);
         for (int i = 0; i < 100; i++) __WFI();
     }
@@ -144,8 +146,7 @@ static void probeBegin() {
     pinMode(PA9,  OUTPUT); digitalWrite(PA9,  LOW);
     pinMode(PA12, OUTPUT); digitalWrite(PA12, LOW);
     pinMode(PA15, OUTPUT); ledPower(true);
-    pinMode(PF0, INPUT_PULLUP);                          // USB sense (as the stock firmware)
-    pinMode(PA2, INPUT);                                 // slide switch
+    lbPowerBegin(probeBlank, ledsDark);
 
     // Nothing that can disturb SWD may run before this returns.
     lbBootGuard(3000, probeGuardIndicator);

@@ -24,7 +24,7 @@
  * whether the 8 values light 8 different LEDs (bit-addressed), the same LED at 8 brightnesses (grayscale),
  * or nothing until the high bits (e.g. only 0x08 and above show).
  *
- * Safety: boot guard first, no pin-mode changes beyond the display pins, no STOP, battery policy applies
+ * Safety: boot guard first, no pin-mode changes beyond the display pins, battery protection applies (STOP when low)
  * (lb_probe_common.h). This is the same code path as lightning_bugs.ino for driving the display.
  */
 #define LB_SKETCH_ID 1          // host/lb_catalog.py SKETCHES, docs/lightning-bugs/sketch-ids.md
@@ -80,8 +80,9 @@ void setup() {
 }
 
 void loop() {
+    if (lbPowerGate()) return;           // low battery: window, or sleep until woken
     Band band = probeBand();
-    if (band == BAND_LOW || !probeBatteryOk()) { probeIdle(); return; }
+    if (band == BAND_LOW) { probeIdle(); return; }
     probeLedsOn();
     scanLap(band);                       // false = the switch moved or the battery is low; re-read both
 }
