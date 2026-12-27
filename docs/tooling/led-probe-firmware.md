@@ -52,9 +52,9 @@ python3 tools/lb_flash.py flash --canary                    # put the light show
 ```
 
 Safety is the same as the light show: the 3 s boot guard runs first (`lb_sync.py hold` parks the chip for a reflash; the display
-flashes at 2 Hz meanwhile and glows dim while held), no STOP or STANDBY, no pin changes beyond the display pins, and the low-battery policy still applies (below 3.71 V the
-display goes dark and the unit idles awake until it is charged, so SWD stays reachable). While they run, the unit never sleeps, so leave it
-on charge or finish within a few hours.
+flashes at 2 Hz meanwhile and glows dim while held), no pin changes beyond the display pins, the slide switch and USB sense, and the [low-battery policy](../lightning-bugs/power-policy.md) applies as in
+the show (from version 0.1.1): below 3.71 V the display goes dark and after the 60 s window the unit sleeps in STOP, unreachable over SWD until the
+slide switch or USB wakes it. With a healthy battery they never sleep.
 
 **Filming.** Every lap or sequence begins with three flashes of the whole display (all 144 bytes), so a recording can be lined up
 with the schedule whatever the mapping turns out to be. Use a fixed phone on a stand, the room dim, the display filling the frame, and

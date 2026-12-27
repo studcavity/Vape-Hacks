@@ -33,6 +33,19 @@ Only commit a compiled binary if one of these is true:
 
 If a build produces binaries inside the tree, add them to `.gitignore` instead of committing them.
 
+## Battery protection: every firmware image, no exceptions
+
+The cells have no protection circuit that we have found, so **no build may be able to run a battery flat**. That covers test,
+probe, diagnostic and throwaway builds, including ones never committed.
+
+- **Every sketch is built on `lightning_bugs/firmware/lightning_bugs/lb_base.h`** (the probes get it through
+  `lb_probe_common.h`). Its header comment lists the three calls a sketch must make. Never copy, bypass or stub it out.
+- Never flash an image that lacks it. (Restoring a unit's own stock image is not a build of ours and is allowed.)
+- A loop that waits or draws must leave when `lbPowerOk()` is false and must call `lbTempService()`, or the battery is never read.
+- `lightning_bugs/tests/test_lb_battery.py` runs every sketch under `firmware/` with a low battery and requires it to reach STOP.
+  Run it before flashing anything. A sketch built outside `firmware/` escapes it, so don't build one.
+- Don't lower the thresholds in `lb_power_policy.h`, lengthen the wake window or remove the sleep without the user's explicit say-so.
+
 ## Debug probe
 
 The one supported probe is a **Raspberry Pi Pico running debug-probe (CMSIS-DAP) firmware** (USB `2e8a:000c`),

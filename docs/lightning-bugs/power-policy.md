@@ -25,6 +25,10 @@ it itself.[^lb-readme] The rules are plain C in `lb_power_policy.h` so they can 
 | `LB_WAKE_WINDOW_MS` | 60 000 | awake time after latching or any wake, SWD reachable |
 | `LB_MAX_SWITCH_TOGGLES` | 4 | more edges than this in a window is treated as a chattering switch |
 
+Every sketch gets this from `lb_base.h` (firmware 0.6.1, probes 0.1.1), and `tests/test_lb_battery.py` checks that each one
+reaches STOP on a low battery. A reading is forced, by blanking the display for a moment, if a show leaves no dark gap for 5 s
+past the due time, and a host `hold` is dropped once the battery is low.
+
 Behaviour:[^lb-readme]
 
 - A reading counts only with the LEDs off, since LED load sags the cell.
