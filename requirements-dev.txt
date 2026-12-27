@@ -3,6 +3,9 @@ pytest>=8
 pyyaml>=6
 pyflakes>=3
 packaging>=23
+numpy>=1.26             # lightning_bugs/tools/lb_hash_decode.py and its tests
+opencv-python-headless>=4.9
+pillow>=10
 -c lightning_bugs/constraints.txt     # exact pyocd version, shared with setup.sh
 # pyocd, pinned by the constraints file
 pyocd
