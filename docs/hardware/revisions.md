@@ -20,7 +20,7 @@ Two stock firmware images are in the units we hold, and they number the LEDs dif
 
 | Image | Units | LED numbering | How it shows in the dump |
 |---|---|---|---|
-| **J** (upstream's Jam image) | pink&blue `0c-567f4f00` | upstream's `matrix_map.h` tables | Byte-identical to the upstream project's `backup_flash.bin` in bytes `0x0000` to `0xEFFF`; it contains upstream's `HALO_MAP` (`33..45, 48, 47, 46`) at `0x77FA`. |
+| **J** (upstream's Jam image) | pink&blue `0c-567f4f00`; Peach Jam (dump matches; layout confirmed by eye through byte 104, right side likely) | upstream's `matrix_map.h` tables | Byte-identical to the upstream project's `backup_flash.bin` in bytes `0x0000` to `0xEFFF`; it contains upstream's `HALO_MAP` (`33..45, 48, 47, 46`) at `0x77FA`. |
 | **S** (third-party sketch numbering) | Blackberry Blueberry `0d-59b10b01`; the canary Orange `18-54bdc600` (confirmed on hardware with `lb_scan`/`lb_sweep`; its dump is not in this sandbox) | the sketch's numbering | A different build (57% of bytes equal; different vector table). It contains our confirmed ring table `30..39, 56..59` as a literal array at `0x6DDA`. |
 
 ## The registry
@@ -40,7 +40,7 @@ Known stock images (the sha256 is of the dump with the data page blanked):
 
 | Masked sha256 | Layout | Seen on |
 |---|---|---|
-| `c71b0e3dbe97…` | `pnb` | the upstream project's `backup_flash.bin`; pink&blue |
+| `c71b0e3dbe97…` | `pnb` | the upstream project's `backup_flash.bin`; pink&blue; Peach Jam (dumped 2026-12-20; `lb_scan` by eye agrees with pink&blue's map) |
 | `aff8d5a694ca…` | `sketch` | Strawberry B-Burst (same image, dumped 2026-12-19) and Blackberry Blueberry (layout from its table signature, **confirmed by eye**: its comet and wipe look right under `sketch`, owner 2026-12-19) |
 
 ## Procedure for a new unit
@@ -79,11 +79,13 @@ Known stock images (the sha256 is of the dump with the data page blanked):
 | 45 to 48 | the X: **4 strokes only** (the owner never saw it light again later in the lap) | `lb_scan` |
 | 49 | droplet | `lb_scan` |
 | 50 to 104 | the left side (55 LEDs) | `lb_scan` |
-| 105 to 143 | the right side (39 LEDs) | `lb_scan`; the owner later confirmed bytes 133 to 143 are on the right too (133 first looked "kind of in the middle") |
+| 105 to 143 | the right side (39 LEDs; the owner later said that on Peach Jam, which matches this map, byte 133 is one LED straddling below the bottom digits, 105 to 132 and 134 to the end are right side, pretty sure, 2026-12-20) | `lb_scan`; the owner later confirmed bytes 133 to 143 are on the right too (133 first looked "kind of in the middle") |
 
 The ring's bytes run **counterclockwise as they rise** (owner, 2026-12-19; checked by watching the show's comet go round in order), so the `pnb` table lists them 44 down to 33 to make the comet clockwise like the sketch layout's. Not yet known: where the circle starts, where the left and right LEDs sit. This is the `pnb` layout's real table. Compared with the `sketch` numbering it is a different panel: the X has 4 strokes (the Pulse X canary has 12), the bolt and droplet are single LEDs at 32 and 49, and the digits are at 0 to 31. Upstream's table for the same image says ring 33 to 45 and centre 46 to 48, so upstream is off by one byte at the ring/X boundary (byte 45) for this unit.
 
 So pink&blue agrees with upstream for the digits, the bolt (32), the droplet (49) and the three centre strokes, and **disagrees for the ring table**. That is neither the `sketch` numbering (where bytes 16 to 27 are the X, and the bolt and droplet are 28/29 and 60/61) nor upstream's `HALO_MAP` as written. Upstream's other tables (outer ring, bars, columns) are probably also off. A byte-by-byte `lb_scan` of pink&blue is the way to get the real table; until then the `pnb` layout's ring in the firmware is known to be partly wrong, 
+
+**Peach Jam under `lb_sweep` (owner, 2026-12-20):** the same picture as pink&blue: the J band's groups up to the outer ring are right, everything after is scattered, the comets run counterclockwise ending on the centre logo (the byte 45 issue), and the bars and columns are only partly ordered; the S band is scattered. Detail in its [unit log](../lightning-bugs/units/peach-jam.md). So the outer ring, bar and column tables for `pnb` still need an `lb_scan` byte lap of the left and right fields.
 
 **What the dumps do not show.** Both images have the same stack pointer (`0x20000A78`), reset vector (`0x080000D9`) and extent (61,568 bytes). Whether pink&blue is a Pulse X that ships the Jam image or is a Jam sold or labelled as a Pulse X is **not known** from the dump: the image alone cannot say.
 

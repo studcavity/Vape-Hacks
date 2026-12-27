@@ -804,7 +804,7 @@ def main() -> int:
     ap.add_argument("--fqbn", default=DEFAULT_FQBN, help=f"arduino-cli board (default {DEFAULT_FQBN})")
     ap.add_argument("--sketch", default=SKETCH_DIR.name, metavar="NAME",
                     help=f"sketch under firmware/ to check, build and flash (default {SKETCH_DIR.name}; "
-                         "others: lb_scan, lb_sweep, the LED-mapping probes)")
+                         "others: lb_scan, lb_sweep, lb_hash, the LED-mapping probes)")
     ap.add_argument("--target", "-t", default=DEFAULT_TARGET)
     ap.add_argument("--probe", "-u", help="debug probe unique id")
     ap.add_argument("--frequency", "-f", type=int, default=DEFAULT_FREQ)

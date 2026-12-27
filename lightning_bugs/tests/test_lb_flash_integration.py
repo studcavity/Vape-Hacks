@@ -808,7 +808,7 @@ def test_unknown_sketch_is_refused_and_a_path_is_not_accepted(tree):
         assert r.returncode != 0 and "no sketch" in r.stderr
 
 
-@pytest.mark.parametrize("name", ["lb_scan", "lb_sweep"])
+@pytest.mark.parametrize("name", ["lb_scan", "lb_sweep", "lb_hash"])
 def test_cli_check_passes_on_the_probe_sketches(tree, name):
     r = cli(tree, "--sketch", name, "check")
     assert r.returncode == 0 and "source safety check: ok" in r.stdout, r.stdout + r.stderr
