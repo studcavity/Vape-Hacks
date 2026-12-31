@@ -35,6 +35,9 @@ Behaviour:[^lb-readme]
 - Once latched, the unit stops showing, flashes the X logo three times, stays awake for the window, then sleeps in STOP mode (about 6 µA per the datasheet).
 - It wakes on a switch move (PA2) or USB appearing (PF0 rising). Each wake opens another window; one window costs about 7 µAh.
 - With USB present and supply above 3660 mV it runs normally. At or below that it sleeps regardless, which also covers a wrong guess about PF0's polarity.
+- A sleeping unit sees USB only as it is plugged in. One that fell asleep on the charger (still at or below 3660 mV when
+  the window ended) stays asleep as it charges: replug the cable or move the slide switch. Accepted: staying awake on USB
+  would lose the floor if USB detection were wrong.
 - STOP freezes `millis()`, so a unit that has slept is **unsynced** and needs a full `sync` after charging.
 
 **Vrefint range.** The firmware comment and README used to say "±6 % (1.14 to 1.28 V)", copied from the upstream

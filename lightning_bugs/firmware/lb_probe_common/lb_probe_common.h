@@ -77,6 +77,8 @@ static void ledsDark() {                  // blank the driver, then cut its powe
     ledPower(false);
 }
 
+// Used to force a battery reading after about 15 s with no dark gap. It erases `frame`, so a sketch that holds a still
+// picture must redraw it rather than just resend it.
 static void probeBlank() { clearFrame(); sendFrame(); }
 
 // ─── Slide switch ────────────────────────────────────────────────────────────

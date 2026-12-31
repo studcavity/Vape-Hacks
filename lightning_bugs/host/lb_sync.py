@@ -746,7 +746,7 @@ def cmd_status(dev: Device, args, log=print) -> dict:
 def cmd_hold(dev: Device, args, log=print):
     need(dev, "hold", log)
     dev.write("hold", 1)
-    log("Hold set: device stays in its boot guard (center LEDs lit) until `release` or reflash.")
+    log("Hold set: device stays in its boot guard (center LEDs lit) until `release`, reflash, or the battery runs low.")
 
 
 def cmd_release(dev: Device, args, log=print):

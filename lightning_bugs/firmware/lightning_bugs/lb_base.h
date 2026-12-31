@@ -71,6 +71,7 @@ static void sleepLowBattery() {
 // Stay awake, dark, with SWD reachable, until the window ends, USB appears, or the
 // battery recovers. Readings continue (lbTempService) so a charge ends it early.
 static void holdWindow() {
+    switchToggles = 0;                  // chatter means edges within this window, not every move since boot
     lbLedsOff();
     if (lbAnnounce) lbAnnounce();
     while (lbPowerAction(&lbPower, millis()) == LB_PWR_WINDOW) {
