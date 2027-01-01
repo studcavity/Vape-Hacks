@@ -646,7 +646,7 @@ class LogAndReportTests(unittest.TestCase):
         bat = lb.battery_report(recs)["aa" * 16]
         self.assertEqual(bat["visits"], 4)                  # the visit on a charger is not a discharge point
         self.assertAlmostEqual(bat["mv_per_day"], -20.0, places=6)
-        self.assertAlmostEqual(bat["days_to_sleep"], (3940 - 3600) / 20, places=6)
+        self.assertAlmostEqual(bat["days_to_sleep"], (3940 - 3710) / 20, places=6)
         out = []
         lb.print_report(lb.drift_report(recs), out.append)
         self.assertTrue(any("mV/day" in line and "aa-bb" in line for line in out))

@@ -25,7 +25,7 @@
 #define LB_SKETCH_ID 3          // host/lb_catalog.py SKETCHES, docs/lightning-bugs/sketch-ids.md
 #define LB_FW_MAJOR 0           // this sketch's own version, not the light show's
 #define LB_FW_MINOR 1
-#define LB_FW_PATCH 0
+#define LB_FW_PATCH 1
 #include "../lb_probe_common/lb_probe_common.h"
 
 #define HASH_BITS    7
@@ -74,8 +74,9 @@ void setup() {
 }
 
 void loop() {
+    if (lbPowerGate()) return;           // low battery: window, or sleep until woken
     Band band = probeBand();
-    if (band == BAND_LOW || !probeBatteryOk()) { probeIdle(); return; }
+    if (band == BAND_LOW) { probeIdle(); return; }
     probeLedsOn();
     hashRun(band == BAND_HIGH ? PANE_LEFT : PANE_RIGHT, band);   // false = the switch moved or the battery is low; re-read both
 }

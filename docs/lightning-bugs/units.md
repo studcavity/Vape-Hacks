@@ -42,8 +42,8 @@ Because the canary and the new units are the same model, a canary pass is meanin
 
 **Decision (owner, 2026-12-19):** with the backups safe, the new units get the show without first running the README's canary-only power checks below. The risk is accepted, not removed.
 
-**Not checked (README's canary-only list):** that "USB input" follows plugging, that each slide-switch position wakes the unit from sleep, that SWD and `millis()` are right after a wake, and that the 3.60 V
-low-battery latch behaves. Until they are, a sealed unit is exposed to the 3.40 V floor as its only protection if one of the assumptions is wrong.
+**Not checked (README's canary-only list):** that "USB input" follows plugging, that each slide-switch position wakes the unit from sleep, that SWD and `millis()` are right after a wake, and that the 3.71 V
+low-battery latch behaves. Until they are, a sealed unit is exposed to the USB floor (3.40 V up to 0.6.0, 3.66 V from 0.6.1) as its only protection if one of the assumptions is wrong.
 
 The dumps live outside this repo (`backups/*.bin` is git-ignored and the sandbox is ephemeral); the owner holds them. An early comparison of two dumps (the original note did not name which) found both start with the same stack pointer (`0x20000a78`) and reset vector (`0x080000d9`), are about 61.5 KB long, and differ in about 27,700 bytes, so they are not identical images.
 

@@ -746,7 +746,7 @@ def cmd_status(dev: Device, args, log=print) -> dict:
 def cmd_hold(dev: Device, args, log=print):
     need(dev, "hold", log)
     dev.write("hold", 1)
-    log("Hold set: device stays in its boot guard (center LEDs lit) until `release` or reflash.")
+    log("Hold set: device stays in its boot guard (center LEDs lit) until `release`, reflash, or the battery runs low.")
 
 
 def cmd_release(dev: Device, args, log=print):
@@ -871,7 +871,7 @@ def drift_report(recs: list[dict]) -> dict:
             "battery": battery_report(recs), "firmware": firmware}
 
 
-LOW_BATT_MV = 3600       # lb_power_policy.h LB_LOW_MV: where the firmware protects the cell
+LOW_BATT_MV = 3710       # lb_power_policy.h LB_LOW_MV: where the firmware protects the cell
 
 
 def battery_report(recs: list[dict]) -> dict:

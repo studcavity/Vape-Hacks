@@ -68,7 +68,7 @@ def test_needs_three_consecutive_low_readings(policy):
         feed 3590 0 10000
         feed 3590 0 20000
         act 20000
-        feed 3700 0 30000
+        feed 3720 0 30000
         feed 3590 0 40000
         feed 3590 0 50000
         act 50000
@@ -100,7 +100,7 @@ def test_stays_latched_between_thresholds_and_clears_on_recovery(policy):
         feed 3500 0 0
         feed 3500 0 1
         feed 3500 0 2
-        feed 3700 0 100000
+        feed 3720 0 100000
         act 200000
         feed 3750 0 110000
         act 200000
@@ -113,7 +113,7 @@ def test_usb_with_healthy_supply_clears_the_latch(policy):
         feed 3500 0 0
         feed 3500 0 1
         feed 3500 0 2
-        feed 3650 1 100000
+        feed 3700 1 100000
         act 200000
     """)
     assert out == ["RUN 0"]
@@ -122,10 +122,10 @@ def test_usb_with_healthy_supply_clears_the_latch(policy):
 def test_usb_input_stuck_high_cannot_defeat_the_floor(policy):
     """If PF0's polarity were inverted, 'USB present' would read true on battery. The floor still latches."""
     out = policy("""
-        feed 3390 1 0
-        feed 3390 1 10000
+        feed 3650 1 0
+        feed 3650 1 10000
         act 10000
-        feed 3390 1 20000
+        feed 3650 1 20000
         act 20000
         act 100000
     """)
@@ -133,7 +133,14 @@ def test_usb_input_stuck_high_cannot_defeat_the_floor(policy):
 
 
 def test_usb_with_supply_just_above_floor_does_not_latch(policy):
-    assert policy("feed 3450 1 0\nfeed 3450 1 1\nfeed 3450 1 2\nact 3\n") == ["RUN 0"]
+    assert policy("feed 3670 1 0\nfeed 3670 1 1\nfeed 3670 1 2\nact 3\n") == ["RUN 0"]
+
+
+@pytest.mark.parametrize("mv, usb", [(3710, 0), (3660, 1)])
+def test_cutoffs_are_inclusive(policy, mv, usb):
+    feeds = f"feed {mv} {usb} 0\n" * 3
+    assert policy(feeds + "act 1\n") == ["WINDOW 1"]
+    assert policy(feeds.replace(str(mv), str(mv + 1)) + "act 1\n") == ["RUN 0"]
 
 
 def test_unreadable_battery_never_latches(policy):
